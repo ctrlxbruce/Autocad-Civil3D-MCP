@@ -21,6 +21,10 @@ from mcp.server.stdio import stdio_server  # noqa: E402
 import os  # noqa: E402
 
 import bridge  # noqa: E402
+import help_lib  # noqa: E402
+import standards_lib  # noqa: E402
+import pdf_lib  # noqa: E402
+import pkt_lib  # noqa: E402
 import skills_lib  # noqa: E402
 from tools import LOCAL, META, MODES, READ_ONLY, ADDITIVE, all_tools, hints, meta  # noqa: E402
 
@@ -33,6 +37,12 @@ if MODE not in MODES:
 MAX_RESULT_CHARS = int(os.environ.get("CIVIL3D_MCP_MAX_RESULT_CHARS", "60000"))
 # Drawing lock: tools that can change something only run on the drawing Claude last looked at (doc_info).
 DRAWING_LOCK = os.environ.get("CIVIL3D_MCP_DRAWING_LOCK", "1").strip() != "0"
+# Read-only connection: only tools that never change the drawing are listed or run.
+READ_ONLY_MODE = os.environ.get("CIVIL3D_MCP_READ_ONLY", "0").strip() == "1"
+# Confirm mode: the first call of a changing tool only previews it; the same call again (after the user agrees) runs it.
+CONFIRM_MODE = os.environ.get("CIVIL3D_MCP_CONFIRM", "0").strip() == "1"
+CONFIRM_FREE = {"doc.zoom_extents"}
+CONFIRM_SECONDS = 600
 SETS_LOCK = {"doc.info", "doc.summary"}
 
 
@@ -42,6 +52,10 @@ class DrawingLock:
     def __init__(self):
         self.seen: dict | None = None
         self._guard = threading.Lock()
+
+    def seen_id(self) -> str | None:
+        with self._guard:
+            return self.seen["id"] if self.seen else None
 
     def expect(self, tool: str) -> dict | None:
         """What to send as expect_doc: only for tools that can change something, once a drawing is known."""
@@ -87,7 +101,7 @@ def plugin_call(tool: str, args: dict, dry_run: bool = False) -> tuple[object, s
                 "The Civil 3D plugin is older than this MCP server and can't preview, so nothing was run. Close "
                 "Civil 3D, run install.bat again, then restart Claude.")
     try:
-        result, doc = bridge.call_with_doc(tool, args, LOCK.expect(tool), dry_run)
+        result, doc = bridge.call_with_doc(tool, args, LOCK.expect(tool), dry_run, prefer_doc_id=LOCK.seen_id())
     except bridge.Civil3DError as e:
         LOCK.update(tool, e.doc, ok=False)
         raise
@@ -152,6 +166,14 @@ INSTRUCTIONS = """You control Autodesk Civil 3D through these tools.
 - On a large or unfamiliar drawing, call doc_summary before listing objects.
 - "Civil 3D is busy" means a dialog box is open or the user is in a command (named in the message); nothing was
   run. Ask the user to close or finish it, then try once more.
+- Errors start with "ERROR [kind]:". [permission] means the user said No in Civil 3D to edits of that drawing: don't
+  retry, ask them (they can type MCPALLOW). The first change to each drawing makes Civil 3D ask the user once.
+- Project standards: when doc_info says they are loaded, follow them (fonts, text, layers, leaders, layouts) and run
+  standards_check after a big piece of work. To teach new ones, learn them from an approved drawing with
+  standards_learn_from_dwg, show the user the draft, and save only what they approve with standards_save.
+- To see your result, doc_image returns a picture of the current view (after doc_zoom_extents to see everything).
+- Before writing C#, check unfamiliar classes or methods with code_api_lookup (it shows which members are static).
+  When a script worked and the user will need it again, offer skills_save.
 - After a change, the reply ends with "Checked in the drawing after saving: ..." (measured in the drawing). Report
   from it; if it says nothing changed or has a WARNING, tell the user.
 - To take back your own change, use doc_undo; if it refuses, the user changed the drawing since: ask them to
@@ -217,6 +239,8 @@ def input_schema(params: dict) -> dict:
 def build_tools() -> tuple[list[types.Tool], dict[str, str]]:
     tools, lookup = [], {}
     for name, (desc, params) in all_tools(MODE).items():
+        if READ_ONLY_MODE and not hints(name).get("readOnlyHint"):
+            continue
         n = mcp_name(name)
         lookup[n] = name
         tools.append(types.Tool(name=n, description=desc, inputSchema=input_schema(params),
@@ -308,8 +332,113 @@ async def list_tools() -> list[types.Tool]:
     return TOOLS
 
 
+# What kind of failure an error is, so Claude can tell "try again later" from "fix the inputs" from "ask the user".
+ERROR_KINDS = [
+    ("Civil 3D is busy", "busy"), ("Drawing lock", "drawing_changed"), ("Editing not allowed", "permission"),
+    ("Blocked for safety", "blocked"), ("Missing or wrong token", "auth"), ("not reachable", "not_running"),
+    ("still working on this request", "still_running"), ("did not answer in time", "timeout"),
+    ("Preview: the tool would fail", "would_fail"), ("can't be previewed", "not_previewable"),
+    ("can't be undone safely", "undo_refused"), ("left to undo", "undo_refused"),
+    ("older than this MCP server", "old_plugin"), ("read-only", "read_only"),
+    ("ArgumentException", "invalid_input"), ("Nothing found", "invalid_input"), ("missing ", "invalid_input"),
+    ("No tool named", "invalid_input"), ("unknown ", "invalid_input"),
+]
+
+
+class ToolFailure(Exception):
+    """Raised for a failed call: the MCP SDK turns it into a result with isError set and this text."""
+
+
+def failure(message: object) -> ToolFailure:
+    text = str(message).strip()
+    if isinstance(message, KeyError) and text.startswith(("'", '"')):
+        text = text[1:-1]
+    kind = next((k for marker, k in ERROR_KINDS if marker in text), "error")
+    return ToolFailure(f"ERROR [{kind}]: {text}")
+
+
+def local_call(tool: str, args: dict) -> object:
+    """Tools the MCP server answers itself: skills, the offline Autodesk help, choosing a Civil 3D."""
+    if tool == "help.search":
+        return help_lib.search(args["query"], int(args.get("limit", 5)))
+    if tool == "help.read":
+        return help_lib.read(args["topic"])
+    if tool == "standards.get":
+        st = standards_lib.load(_active_dwg_path(), args.get("project_folder"))
+        return {"rules_md": st["rules_md"], "standards": st["standards"],
+                "global_folder": st["global"]["folder"], "project_folder": st["project"]["folder"] if st["project"] else None,
+                "note": None if st["has_any"] else "No standards saved yet. Learn them from an approved drawing with "
+                                                   "standards_learn_from_dwg, then save with standards_save."}
+    if tool == "standards.save":
+        return standards_lib.save(args["scope"], args.get("rules_md"), args.get("standards"), _active_dwg_path(),
+                                  args.get("project_folder"), bool(args.get("replace")))
+    if tool == "standards.learn_from_pdf":
+        info = pdf_lib.inspect(args["path"], int(args.get("max_pages", 3)))
+        info["draft_rules_md"] = pdf_lib.draft_rules_md(info)
+        return info
+    if tool == "pkt.inspect":
+        return pkt_lib.inspect(args["path"])
+    if tool == "system.instances":
+        found = bridge.instances()
+        return {"instances": found, "using": bridge.PORT or bridge._chosen,
+                "note": None if len(found) < 2 else "Several Civil 3D are open: ask the user which one, then system_use_instance."}
+    if tool == "system.use_instance":
+        return {"using": bridge.use_instance(int(args["port"])),
+                "note": "Call doc_info next: changes are refused until you have looked at this drawing."}
+    if tool.startswith("skills."):
+        proj = standards_lib.find_project_dir(_last_dwg_path)
+        skills_lib.set_project_dir(proj / "skills" if proj else None)
+        if tool == "skills.save" and args.get("scope") == "project":
+            folder = proj or (Path(_last_dwg_path).resolve().parent / standards_lib.PROJECT_DIR_NAME if _last_dwg_path else None)
+            args = {**args, "_project_skills_dir": folder / "skills" if folder else None}
+    return skills_lib.call(tool, args)
+
+
+_last_dwg_path: str | None = None
+
+
+def _active_dwg_path() -> str | None:
+    """Full path of the active drawing (None if it isn't saved or Civil 3D isn't reachable)."""
+    global _last_dwg_path
+    try:
+        res, _ = bridge.call_with_doc("doc.info", {}, prefer_doc_id=LOCK.seen_id())
+        _last_dwg_path = res.get("path") if isinstance(res, dict) else None
+    except bridge.Civil3DError:
+        pass
+    return _last_dwg_path
+
+
+_pending_confirm: dict[str, float] = {}
+
+
+def confirm_first(tool: str, args: dict) -> str | None:
+    """In confirm mode: the preview text to send back instead of running, or None when the call may run now."""
+    import hashlib
+    import time
+    key = hashlib.sha1((tool + json.dumps(args, sort_keys=True, default=str)).encode()).hexdigest()
+    now = time.time()
+    for k in [k for k, t in _pending_confirm.items() if now - t > CONFIRM_SECONDS]:
+        _pending_confirm.pop(k)
+    if key in _pending_confirm:
+        _pending_confirm.pop(key)
+        return None
+    _pending_confirm[key] = now
+    try:
+        preview, note = plugin_call(tool, args, dry_run=True)
+        what = fit_result(preview) + (f"\n\n{note}" if note else "")
+    except bridge.Civil3DError as e:
+        if "can't be previewed" not in str(e):
+            _pending_confirm.pop(key, None)
+            raise
+        what = f"(No preview: {e})"
+    return (f"CONFIRM MODE: nothing was changed yet. What {mcp_name(tool)} would do:\n{what}\n\nShow this to the user. "
+            f"If they agree, call {mcp_name(tool)} again with exactly the same arguments within "
+            f"{CONFIRM_SECONDS // 60} minutes; that call makes the change.")
+
+
 @server.call_tool()
-async def call_tool(name: str, arguments: dict | None) -> list[types.TextContent]:
+async def call_tool(name: str, arguments: dict | None) -> list:
+    global _last_dwg_path
     plugin_tool = LOOKUP.get(name)
     if plugin_tool is None:
         raise ValueError(f"Unknown tool {name}")
@@ -318,7 +447,7 @@ async def call_tool(name: str, arguments: dict | None) -> list[types.TextContent
         try:
             step = run_meta(plugin_tool, args)
         except (ValueError, TypeError) as e:
-            return [types.TextContent(type="text", text=f"ERROR: {e}")]
+            raise failure(e)
         if step[0] == "result":
             return [types.TextContent(type="text", text=fit_result(step[1]))]
         plugin_tool, args = step[1], step[2]
@@ -327,20 +456,55 @@ async def call_tool(name: str, arguments: dict | None) -> list[types.TextContent
         try:
             plugin_tool, args = preview_target(args)
         except (ValueError, TypeError) as e:
-            return [types.TextContent(type="text", text=f"ERROR: {e}")]
+            raise failure(e)
         dry_run = True
+    if READ_ONLY_MODE and not dry_run and plugin_tool not in READ_ONLY:
+        raise failure(f"This Claude connection is read-only (CIVIL3D_MCP_READ_ONLY=1): {mcp_name(plugin_tool)} would "
+                      "change the drawing. Nothing was changed.")
     note = None
+    filled_note = None
     try:
         if plugin_tool in LOCAL:
-            result = skills_lib.call(plugin_tool, args)
+            result = await anyio.to_thread.run_sync(local_call, plugin_tool, args)
             if isinstance(result, str):
                 return [types.TextContent(type="text", text=result)]
         else:
+            if plugin_tool in ("standards.check", "standards.apply"):
+                st = standards_lib.load(await anyio.to_thread.run_sync(_active_dwg_path))["standards"]
+                if not st:
+                    raise ValueError("No standards saved yet: learn them with standards_learn_from_dwg and save them "
+                                     "with standards_save first.")
+                args = {**args, "standards": st}
+            if plugin_tool not in READ_ONLY and plugin_tool in FULL:
+                st = standards_lib.load(_last_dwg_path)["standards"]
+                args, filled = standards_lib.apply_defaults(st, plugin_tool, args, FULL[plugin_tool][1])
+                if filled:
+                    filled_note = "Filled in from the project standards: " + ", ".join(f"{k} = {v}" for k, v in filled.items())
+            if CONFIRM_MODE and not dry_run and plugin_tool not in READ_ONLY and plugin_tool not in CONFIRM_FREE:
+                ask = await anyio.to_thread.run_sync(confirm_first, plugin_tool, args)
+                if ask is not None:
+                    return [types.TextContent(type="text", text=ask)]
             result, note = await anyio.to_thread.run_sync(plugin_call, plugin_tool, args, dry_run)
-    except (bridge.Civil3DError, KeyError) as e:
-        return [types.TextContent(type="text", text=f"ERROR: {e}")]
+    except (bridge.Civil3DError, KeyError, ValueError) as e:
+        raise failure(e)
+    if filled_note:
+        note = note + chr(10) * 2 + filled_note if note else filled_note
+    if plugin_tool == "standards.learn_from_dwg" and isinstance(result, dict) and isinstance(result.get("standards"), dict):
+        defaults = standards_lib.draft_defaults(result.get("usage") or {})
+        if defaults:
+            result["standards"]["defaults"] = defaults          # the most used styles become the tools' defaults
+        result["draft_rules_md"] = standards_lib.draft_rules_md(result["standards"], result.get("source", ""))
+    if plugin_tool == "doc.info" and isinstance(result, dict) and not dry_run:
+        _last_dwg_path = result.get("path")
+        standards_note = standards_lib.session_note(standards_lib.load(_last_dwg_path))
+        if standards_note:
+            note = note + chr(10) * 2 + standards_note if note else standards_note
+    image = result.pop("png_base64", None) if isinstance(result, dict) else None
     text = fit_result(result)
-    return [types.TextContent(type="text", text=f"{text}\n\n{note}" if note else text)]
+    content = [types.TextContent(type="text", text=f"{text}\n\n{note}" if note else text)]
+    if image:
+        content.insert(0, types.ImageContent(type="image", data=image, mimeType="image/png"))
+    return content
 
 
 async def main() -> None:

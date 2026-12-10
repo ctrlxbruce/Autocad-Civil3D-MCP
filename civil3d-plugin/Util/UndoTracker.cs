@@ -21,7 +21,12 @@ namespace Civil3DMcp
     {
         /// <summary>Tools that only queue a command line: their transaction is aborted, so it leaves no empty step.</summary>
         public static readonly HashSet<string> NoTransaction = new(StringComparer.OrdinalIgnoreCase)
-            { "doc.run_command", "doc.zoom_extents", "doc.save", "pipes.interference_check", "doc.undo" };
+            { "doc.run_command", "doc.zoom_extents", "doc.save", "pipes.interference_check", "doc.undo",
+              "ds.set_project", "ds.publish" };
+
+        /// <summary>Tools that need the document lock to read (a Civil 3D surface) but change nothing in the
+        /// drawing: the transaction is aborted. The lock still makes one (empty) undo step, which is counted.</summary>
+        public static readonly HashSet<string> ReadWithLock = new(StringComparer.OrdinalIgnoreCase) { "landxml.export" };
 
         /// <summary>Tools that queue exactly one known command, which becomes one more undo step of ours.</summary>
         static readonly Dictionary<string, string> KnownCommand = new(StringComparer.OrdinalIgnoreCase)
@@ -38,6 +43,7 @@ namespace Civil3DMcp
             ["layouts.set_current"] = "a layout change",
             ["layouts.delete"] = "a layout change",
             ["layouts.plot_pdf"] = "plotting",
+            ["ds.publish"] = "publishing data shortcuts",
         };
 
         /// <summary>One step in Civil 3D's undo history made by us: a tool's lock (Empty when nothing was kept, such

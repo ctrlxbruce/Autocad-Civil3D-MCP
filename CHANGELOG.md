@@ -1,5 +1,67 @@
 # Changelog
 
+## 1.3.0 (2026-12-04)
+
+34 new tools (217 in total): Claude can look at the drawing, ask before editing it, and keep a record. Plus project
+standards, drawing audit, comparisons, labels, junction geometry, data shortcuts, LandXML export and custom subassemblies.
+
+**After updating:** close Civil 3D, run `install.bat` again, then restart Claude.
+
+### New
+
+- **Project standards**: global and per-project `rules.md` + `standards.json` (the project overrides the global).
+  `standards_learn_from_dwg` reads an approved drawing (or template) in the background, read only, and reports its text
+  styles and fonts, dimension and leader styles, layers, layouts and blocks, how much each is used, and a draft
+  `rules.md`; `standards_save` stores what you approve; `standards_get` and `doc_info` show it to Claude;
+  `standards_check` compares the open drawing with it (fonts, style values, layer properties and names, layout paper,
+  ByLayer, text outside the standard). `doc_info` also returns the drawing's path.
+- **Standards in action**: `standards_apply` creates or corrects the standard's text styles, layers and dimension styles
+  in the open drawing (preview it first); a `defaults` block fills the standard's style and layer into tools when
+  Claude doesn't name one (and says so); `skills_save` with scope `project` keeps a skill in the project's own folder;
+  `standards_learn_from_pdf` reads fonts, text sizes, line weights and colours, page size and layer names from a PDF
+  (needs `pypdf`, installed by `install.bat`).
+- **Pictures**: `doc_image` returns a PNG of the current view, so Claude can look at what it drew.
+- **Asks before the first change** to each drawing ("Allow Claude to edit this drawing?" in Civil 3D). `MCPALLOW`,
+  `MCPREVOKE`, `install.bat -ReadOnly` (only tools that read are offered) and `install.bat -Confirm` (every change is
+  previewed, then repeated after you agree). `CIVIL3D_MCP_ASK=0` turns the question off.
+- **Audit log** of every change, refusal and Yes/No in `%LOCALAPPDATA%\Civil3DMcpudit.log`.
+- **`code_api_lookup`**: look up classes, methods and properties of the loaded AutoCAD and Civil 3D API (marking static
+  members) before writing C#.
+- **Saved scripts**: `skills_save` / `skills_delete` keep a script that worked as your own skill, in
+  `%APPDATA%\Civil3DMcp\skills`, found by `skills_search`.
+- **Errors say what kind they are** (`ERROR [busy]`, `[permission]`, `[invalid_input]`...) and are marked as errors.
+  Every request has an id, and after a timeout Claude asks what became of it, so a change is never sent twice.
+- **Drawing audit and clean-up**: `doc_audit` (units, coordinate system, xrefs, out-of-date surfaces and corridors,
+  duplicate and zero-length lines, purgeable definitions), `doc_purge`, `doc_standards_check` (layer names, text styles,
+  ByLayer).
+- **Comparisons**: `surface_compare_points` (against check points: mean, RMSE, worst points), `surface_compare_surfaces`
+  (grid difference and histogram), `profile_compare` (as-built against design, station by station).
+- **Labels**: `labels_surface_spot`, `labels_surface_slope`, `labels_station_offset`, `labels_note`, `labels_segment`.
+- **Junction geometry**: `road_kerb_return` (simple or three-centred), `road_taper` (straight or reverse curve) and
+  `road_turn_check` (a simplified off-tracking check, not a swept-path simulation).
+- **Data shortcuts and LandXML**: `ds_status`, `ds_set_project`, `ds_publish`, `ds_create_reference`, and
+  `landxml_export` (surfaces, alignments with profiles, COGO points to LandXML 1.2).
+- **Offline Autodesk help**: `help_search` / `help_read` answer "how do I..." from the Civil 3D help installed on the PC.
+- **Two Civil 3D at once**: the second one takes the next free port; `system_instances` lists them and
+  `system_use_instance` picks one (Claude asks you when it can't tell).
+- **Custom subassemblies**: `assembly_add_subassembly` takes a Subassembly Composer `.pkt` file, and `pkt_inspect`
+  checks one and lists its parameters. Creating a new `.pkt` needs Subassembly Composer itself.
+
+### Fixed
+
+- `doc_audit` and the other reports read the drawing without a document lock, so they leave no empty undo steps.
+
+### Tested
+
+Civil 3D 2025, blank drawings: batch by batch, live. Edit permission 6 (the user said No: nothing changed, retry
+refused, reads and previews worked) and 13 (picture, API lookup, saved skills, audit log); drawing audit, comparisons,
+labels and junction tools 21; data shortcuts (read only), LandXML export, instances and help 15; custom `.pkt` 6;
+project standards 14 (learned from Civil 3D's template and from a test drawing, wrong font and layer name caught)
+and 12 more for applying standards, defaults in tools and a PDF plotted by Civil 3D. The 66
+security, 17 preview, 10 verify-after-write and 8 undo checks still pass. Not tested: two Civil 3D at once (covered by
+automated tests with two fake plugins), publishing data shortcuts, the offline help (not installed on the test PC), and
+Civil 3D 2026 / 2027.
+
 ## 1.2.0 (2026-11-23)
 
 Working side by side, safely: Claude only changes the drawing it looked at, can preview and undo its own changes,

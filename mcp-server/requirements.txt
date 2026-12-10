@@ -1,2 +1,3 @@
 mcp>=1.10,<2
 anyio>=4
+pypdf>=4

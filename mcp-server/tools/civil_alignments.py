@@ -39,4 +39,12 @@ TOOLS = {
                             {"alignment": ("string", "", True), "position": ("point", "Lower-left insertion", True), "name": ("string", ""),
                              "style": ("string", "Profile view style"), "band_set": ("string", "Band set"),
                              "elevation_min": ("number", ""), "elevation_max": ("number", "")}),
+    "profile.compare": ("QA: compare two profiles of one alignment station by station (other - profile), e.g. "
+                        "as-built against design: stats, worst stations and a table.",
+                        {"alignment": ("string", "Alignment name or handle", True),
+                         "profile": ("string", "Design profile name", True),
+                         "other_profile": ("string", "Profile to compare, e.g. as-built", True),
+                         "interval": ("number", "Station interval (default: length / 100)"),
+                         "tolerance": ("number", "Report how many are within +/- this"),
+                         "worst": ("integer", "How many worst stations to list (default 10)")}),
 }

@@ -18,6 +18,7 @@ namespace Civil3DMcp.Handlers
             return new
             {
                 name = c.Doc.Name,
+                path = System.IO.File.Exists(db.Filename) ? db.Filename : null,     // null until the drawing is saved
                 units = db.Insunits.ToString(),
                 current_layer = c.Open<LayerTableRecord>(db.Clayer).Name,
                 current_text_style = c.Open<TextStyleTableRecord>(db.Textstyle).Name,

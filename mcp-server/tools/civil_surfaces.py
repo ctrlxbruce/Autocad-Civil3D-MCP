@@ -47,4 +47,19 @@ TOOLS = {
                        {"base": ("string", "Base (existing) surface"), "comparison": ("string", "Comparison (design) surface"),
                         "name": ("string", "Volume surface name"), "volume_surface": ("string", "Use existing volume surface"),
                         "cut_factor": ("number", ""), "fill_factor": ("number", "")}),
+    "surface.compare_points": ("QA: compare a surface with surveyed check points (COGO points, a point group, or "
+                               "points [[x,y,z],...]): mean, RMSE, standard deviation, worst points, share within tolerance.",
+                               {"surface": ("string", "Surface name or handle", True),
+                                "point_group": ("string", "Use only this point group's points"),
+                                "points": ("points", "Or these check points [[x,y,z],...]"),
+                                "tolerance": ("number", "Report how many are within +/- this"),
+                                "worst": ("integer", "How many worst points to list (default 10)")}),
+    "surface.compare_surfaces": ("QA: elevation difference of two surfaces on a grid over their overlap (comparison - base): "
+                                 "stats, histogram, worst places. For volumes use surface_volume.",
+                                 {"base": ("string", "Base surface (e.g. design)", True),
+                                  "comparison": ("string", "Surface to compare (e.g. as-built survey)", True),
+                                  "spacing": ("number", "Grid spacing (default: overlap size / 100)"),
+                                  "tolerance": ("number", "Report how many are within +/- this"),
+                                  "bin_size": ("number", "Histogram bin size (default 0.1)"),
+                                  "worst": ("integer", "How many worst places to list (default 10)")}),
 }

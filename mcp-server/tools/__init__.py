@@ -8,28 +8,31 @@ Types: string, number, integer, boolean, object, array,
 """
 from . import code, core, drafting, modify, layers, annotation, blocks, layouts
 from . import civil_points, civil_surfaces, civil_alignments, civil_corridors, civil_pipes, civil_styles
-from . import civil_pressure, civil_hydraulics, civil_quantities, preview
+from . import civil_pressure, civil_hydraulics, civil_quantities, preview, civil_labels, civil_junction
+from . import civil_exchange, local_extra
 from . import meta
 
 MODULES = [code, core, drafting, modify, layers, annotation, blocks, layouts,
            civil_points, civil_surfaces, civil_alignments, civil_corridors, civil_pipes, civil_styles,
-           civil_pressure, civil_hydraulics, civil_quantities, preview]
+           civil_pressure, civil_hydraulics, civil_quantities, preview, civil_labels, civil_junction,
+           civil_exchange, local_extra]
 
 
-LOCAL = set(code.LOCAL_TOOLS) | set(preview.LOCAL_TOOLS)
+LOCAL = set(code.LOCAL_TOOLS) | set(preview.LOCAL_TOOLS) | set(local_extra.LOCAL_TOOLS)
 
 # Which tools load in each mode (CIVIL3D_MCP_MODE). Fewer tools = fewer tokens at the start of every chat.
-CODE_MODE = {"system.ping", "doc.info", "doc.run_command", "code.execute", "code.query",
+CODE_MODE = {"system.ping", "doc.info", "doc.run_command", "code.execute", "code.query", "code.api_lookup",
              "skills.list", "skills.search", "skills.read"}
 LEAN_MODE = CODE_MODE | {
     "query.list", "query.count_by_type", "props.get", "props.set", "props.methods", "props.call", "entity.delete",
     "measure.distance", "measure.entity", "layers.list", "layers.set", "drafting.line", "drafting.polyline",
     "drafting.circle", "annotation.text", "annotation.mtext", "dim.aligned", "civil.list",
     "styles.categories", "styles.list", "styles.get", "styles.set", "points.import", "surface.info",
-    "doc.summary", "doc.preview", "doc.undo",
+    "doc.summary", "doc.preview", "doc.undo", "doc.image", "skills.save",
 }
 # Search mode lists these plus tools.search / tools.read / tools.call (meta.py); every other tool is reached by name.
-SEARCH_MODE = {"system.ping", "doc.info", "doc.summary", "query.list", "props.get", "civil.list", "doc.preview"}
+SEARCH_MODE = {"system.ping", "doc.info", "doc.summary", "query.list", "props.get", "civil.list", "doc.preview",
+               "doc.image"}
 META = set(meta.TOOLS)
 MODES = ("full", "lean", "code", "search")
 
@@ -39,7 +42,10 @@ MODES = ("full", "lean", "code", "search")
 # new objects or data. Everything else may change or remove existing objects or files ("destructive").
 READ_ONLY = {
     "alignment.info", "alignment.point_at", "alignment.station_offset", "assembly.info", "assembly.list_stock",
-    "blocks.list", "civil.list", "code.query", "doc.get_sysvar", "doc.info", "doc.preview", "doc.summary",
+    "blocks.list", "civil.list", "code.api_lookup", "standards.check", "standards.get",
+    "standards.learn_from_dwg", "ds.status", "pkt.inspect", "standards.learn_from_pdf", "help.read", "help.search", "code.query", "doc.audit", "doc.get_sysvar", "doc.image", "doc.info",
+    "doc.preview", "doc.standards_check", "doc.summary", "profile.compare", "road.turn_check",
+    "surface.compare_points", "surface.compare_surfaces", "system.instances", "system.use_instance",
     "hydrology.catchment_area", "hydrology.low_point", "hydrology.rational", "hydrology.time_of_concentration",
     "layers.list", "layouts.list", "layouts.list_papers", "linetypes.list", "measure.distance", "measure.entity",
     "parcels.list", "pipes.hydraulics", "pipes.network_info", "pipes.parts_lists", "pipes.qc",
@@ -71,6 +77,8 @@ ADDITIVE = {
     "pipes.network_create", "pipes.add_pipe", "pipes.add_structure", "pipes.connect", "pipes.interference_check",
     "pressure.network_create", "pressure.add_pipe", "pressure.add_fitting", "pressure.add_appurtenance",
     "modify.copy", "modify.offset", "modify.array_rect", "modify.array_polar", "hydrology.flow_path",
+    "skills.save", "standards.save", "labels.surface_spot", "labels.surface_slope", "labels.station_offset", "labels.note",
+    "labels.segment", "road.taper", "ds.publish", "ds.create_reference", "landxml.export",
 }
 # These can reach beyond the drawing (command line, C# code), so they don't claim a closed world.
 OPEN_WORLD = {"doc.run_command", "code.execute"}

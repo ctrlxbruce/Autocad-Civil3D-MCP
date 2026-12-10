@@ -87,19 +87,34 @@ namespace Civil3DMcp
                         return;
                     }
                     JsonObject reply;
-                    try
+                    string tool = req["tool"]?.ToString();
+                    string requestId = req["request_id"]?.ToString();
+                    if (tool == "system.request_status")
                     {
-                        string tool = req["tool"]?.ToString();
-                        var args = req["args"] as JsonObject ?? new JsonObject();
-                        var expectDoc = req["expect_doc"] as JsonObject;
-                        bool dryRun = false;
-                        try { dryRun = req["dry_run"]?.GetValue<bool>() == true; } catch { }
-                        // Everything that touches the drawing runs on the main thread.
-                        reply = MainThread.Run(() => Router.Execute(tool, args, expectDoc, dryRun));
+                        // What happened to an earlier request whose reply was lost (see RequestLog). Never runs anything.
+                        var rid = (req["args"] as JsonObject)?["request_id"]?.ToString();
+                        reply = new JsonObject { ["ok"] = true, ["result"] = RequestLog.Status(rid) };
+                        reply["id"] = id;
+                        writer.WriteLine(reply.ToJsonString());
+                        continue;
                     }
-                    catch (Exception ex)
+                    reply = RequestLog.Begin(requestId);
+                    if (reply == null)
                     {
-                        reply = new JsonObject { ["ok"] = false, ["error"] = ex.Message };
+                        try
+                        {
+                            var args = req["args"] as JsonObject ?? new JsonObject();
+                            var expectDoc = req["expect_doc"] as JsonObject;
+                            bool dryRun = false;
+                            try { dryRun = req["dry_run"]?.GetValue<bool>() == true; } catch { }
+                            // Everything that touches the drawing runs on the main thread.
+                            reply = MainThread.Run(() => Router.Execute(tool, args, expectDoc, dryRun));
+                        }
+                        catch (Exception ex)
+                        {
+                            reply = new JsonObject { ["ok"] = false, ["error"] = ex.Message };
+                        }
+                        RequestLog.End(requestId, reply);
                     }
                     reply["id"] = id;
                     writer.WriteLine(reply.ToJsonString());

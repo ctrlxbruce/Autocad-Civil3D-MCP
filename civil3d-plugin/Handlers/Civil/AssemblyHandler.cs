@@ -127,7 +127,11 @@ namespace Civil3DMcp.Handlers
         public static object AddSubassembly(Args a, Ctx c)
         {
             var asm = (CivilAssembly)c.Open(a.NeedStr("assembly"), true);
-            var type = a.NeedStr("type");
+            // pkt: a Subassembly Composer package (.pkt) instead of a stock class (see pkt_inspect).
+            var pkt = a.Str("pkt");
+            if (pkt != null && (!System.IO.Path.IsPathRooted(pkt) || !pkt.EndsWith(".pkt", StringComparison.OrdinalIgnoreCase) || !System.IO.File.Exists(pkt)))
+                throw new ArgumentException("pkt must be the full path of an existing .pkt file.");
+            var type = pkt != null ? System.IO.Path.GetFileNameWithoutExtension(pkt) : a.NeedStr("type");
             var cls = type.StartsWith("Subassembly.", StringComparison.OrdinalIgnoreCase) ? type : "Subassembly." + type;
             var shortName = cls.Substring("Subassembly.".Length);
             var side = a.Str("side", "Right");
@@ -143,8 +147,17 @@ namespace Civil3DMcp.Handlers
                 var warnings = new List<string>();
                 var name = UniqueName(c, a.Str("name", shortName) + (sides.Length > 1 || !a.Has("name") ? $" ({sd})" : ""));
                 ObjectId id;
-                try { id = c.Civ.SubassemblyCollection.ImportStockSubassembly(name, cls, asm.Location); }
-                catch (Exception ex) { throw new ArgumentException($"Could not create stock subassembly '{shortName}': {ex.Message}. Use assembly_list_stock for valid types."); }
+                try
+                {
+                    id = pkt != null ? c.Civ.SubassemblyCollection.ImportSACSubassembly(name, pkt, asm.Location)
+                                     : c.Civ.SubassemblyCollection.ImportStockSubassembly(name, cls, asm.Location);
+                }
+                catch (Exception ex)
+                {
+                    throw new ArgumentException(pkt != null
+                        ? $"Could not import '{pkt}': {ex.Message}. Check it with pkt_inspect."
+                        : $"Could not create stock subassembly '{shortName}': {ex.Message}. Use assembly_list_stock for valid types.");
+                }
 
                 // Hook to a point of another subassembly (for example the outer edge of a lane), else attach to the assembly.
                 if (a.Has("hook_to"))

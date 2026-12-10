@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/ctrlxbruce/Autocad-Civil3D-MCP/actions/workflows/ci.yml/badge.svg)](https://github.com/ctrlxbruce/Autocad-Civil3D-MCP/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Version 1.2.0](https://img.shields.io/badge/version-1.2.0-blue)](CHANGELOG.md)
+[![Version 1.3.0](https://img.shields.io/badge/version-1.3.0-blue)](CHANGELOG.md)
 ![Civil 3D 2025 | 2026](https://img.shields.io/badge/Civil%203D-2025%20%7C%202026-0696D7)
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)
 ![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB)
@@ -13,7 +13,7 @@
 > *"Import survey.csv, build an EG surface with 1 m contours, then give me the cut/fill volume against FG."*
 
 Civil 3D MCP connects AI assistants (**Claude Desktop**, **Claude Code**, Cline and other MCP clients) to Autodesk Civil 3D.
-It ships with **183 ready-made tools** for drafting, COGO points, surfaces, alignments, profiles, corridors, sewer and
+It ships with **217 ready-made tools** for drafting, COGO points, surfaces, alignments, profiles, corridors, sewer and
 water networks, hydrology, quantities and PDF plotting. For anything those tools don't cover, Claude can write and run C#
 code inside Civil 3D, starting from a library of tested templates.
 
@@ -206,10 +206,10 @@ Set the mode with `CIVIL3D_MCP_MODE` in the config from Step 3.
 
 | Mode | Tools | Tool-list size | Best for |
 |---|---|---|---|
-| `full` (default) | 183 | ~25,900 tokens | Everyday work. Claude picks a ready tool, so calls are short and rarely fail. |
-| `lean` | 35 | ~5,100 tokens | Common drafting tools, property tools, drawing summary, preview, undo, code execution and skills |
-| `code` | 8 | ~1,000 tokens | Claude writes C# for everything, using the skills library |
-| `search` | 10 listed, all 183 usable | ~1,100 tokens | Saving tokens without losing tools. Claude sees 7 core tools (including `doc_preview`) plus `tools_search`, `tools_read` and `tools_call`, finds the tool it needs by words (such as "pipe slope") and runs it by name. |
+| `full` (default) | 217 | ~30,800 tokens | Everyday work. Claude picks a ready tool, so calls are short and rarely fail. |
+| `lean` | 38 | ~5,600 tokens | Common drafting tools, property tools, drawing summary, preview, undo, code execution and skills |
+| `code` | 9 | ~1,200 tokens | Claude writes C# for everything, using the skills library |
+| `search` | 11 listed, all 217 usable | ~1,300 tokens | Saving tokens without losing tools. Claude sees 7 core tools (including `doc_preview`) plus `tools_search`, `tools_read` and `tools_call`, finds the tool it needs by words (such as "pipe slope") and runs it by name. |
 
 In `search` mode, read-only tools run through `tools_read` and everything that adds, changes or deletes runs
 through `tools_call`, so Claude can still ask before changing your drawing. It takes one extra step per new
@@ -245,6 +245,36 @@ in Claude Desktop.
 
 ---
 
+## Project standards
+
+Teach Claude how your drawings must look (fonts, text, leaders, dimensions, layers, layouts) once, and it follows
+it every time. There are two levels: **global** standards for all your work, in `%APPDATA%\Civil3DMcp\standards`, and
+**project** standards in a `.civil3d-mcp` folder in the project, which override the global ones. Each level has
+`rules.md` (text Claude reads: "all text Times New Roman", how a leader is drawn...) and `standards.json` (values that
+are checked: fonts, text height, dimension and leader style values, layer colour/linetype/lineweight, layout paper and
+plot style, allowed fonts, a layer naming pattern, ByLayer).
+
+1. Say: *"Learn the standards from this approved drawing: D:\Projects\Road1\approved.dwg"*. Claude calls
+   `standards_learn_from_dwg`, which reads the file in the background (it is never opened or changed) and returns what it
+   defines and how much each is used, with a draft `rules.md`.
+2. Correct the draft in the chat, then say *"save it for this project"* (`standards_save`, scope project) or
+   *"for all my projects"* (global).
+3. From then on `doc_info` shows Claude the standards, `standards_get` returns them, and `standards_check` compares
+   the open drawing with them and lists what is wrong, without changing anything.
+
+4. **Make a drawing follow them**: `standards_apply` creates the standard's text styles, layers and dimension styles
+   that are missing and corrects the ones that differ (preview it first with `doc_preview`). Leader styles are corrected,
+   not created; arrows and unloaded linetypes are reported, not set.
+5. **Tools follow them by themselves**: a `defaults` block in `standards.json` (for example `annotation.text` gets the
+   standard's text style and layer) is filled in whenever Claude doesn't name a style or layer; what Claude names always
+   wins, and the reply says what was filled in. Learning from a drawing proposes the most used styles as defaults.
+6. **Project skills**: `skills_save` with scope `project` keeps a script in the project's `.civil3d-mcp\skills` folder, so
+   it only shows up in that project.
+
+**From a PDF**: `standards_learn_from_pdf` reads page size, fonts (embedded or not), text sizes, line weights and colours
+and, if the PDF was exported with layers, their names, and drafts a `rules.md`. A PDF holds no dimension or leader styles,
+so learn those from the DWG; sizes are as plotted on paper.
+
 ## Safety and privacy
 
 - **Local only.** The plugin accepts connections only from your own computer (`127.0.0.1`). No other computer can connect to it.
@@ -262,6 +292,15 @@ in Claude Desktop.
 - **Checks its own work.** After every change Civil 3D measures what really happened (objects added, changed or
   deleted, and settings such as the current layer) and checks again after saving. Claude reports from that, and
   says so when nothing changed or Civil 3D didn't keep a change.
+- **Asks before the first change.** The first time Claude wants to change a drawing, Civil 3D asks you "Allow Claude
+  to edit this drawing?". No means nothing changes (and it doesn't ask again for 30 seconds). Reading never asks.
+  Type `MCPALLOW` to allow a drawing without being asked, `MCPREVOKE` to take permission back, and
+  `install.bat -ReadOnly` to give Claude only the tools that read, or `install.bat -Confirm` to have every change
+  previewed first and repeated after your yes. Set `CIVIL3D_MCP_ASK=0` for Civil 3D to turn the question off.
+- **A record of every change.** `%LOCALAPPDATA%\Civil3DMcpudit.log` lists each change, refusal and Yes/No with
+  the time, drawing, tool and what changed.
+- **No double changes.** Every request has its own id; if a reply is lost Claude asks what became of it instead of
+  sending it again.
 - **Never in your way.** While a dialog box is open, Claude gets "Civil 3D is busy" within two seconds and its
   request is dropped, so it can't run later by surprise. While you are in the middle of a command, Claude can
   read the drawing but not change it.
@@ -383,6 +422,10 @@ Version 1.2.0 added search mode, the drawing lock, preview, undo, the busy check
 tested live in Civil 3D 2025 (drawing lock 12, preview 17, undo 12, busy check 9, verify after write 10 checks,
 all passed; the 66 security checks from 1.1.0 still pass), and GitHub runs the automated tests on every push.
 
+Version 1.3.0 added pictures, the edit permission question, the audit log, API lookup, saved scripts, drawing audit,
+comparisons, labels, junction geometry, data shortcuts, LandXML export, offline help, two Civil 3D at once and custom
+subassemblies, each tested live in Civil 3D 2025 (see the [changelog](CHANGELOG.md) for the counts).
+
 ---
 
 ## For developers
@@ -393,7 +436,7 @@ all passed; the 66 security checks from 1.1.0 still pass), and GitHub runs the a
 ```
 ┌──────────────────────┐   stdio   ┌───────────────────────────┐  TCP / JSON lines  ┌──────────────────────────────┐
 │  AI Assistant        │ ────────▶ │  MCP Server (Python)      │ ─────────────────▶ │  Civil 3D Plugin (.NET 8)    │
-│  Claude Desktop,     │ ◀──────── │  183 tools · 4 modes      │ ◀───────────────── │  176 handlers + Roslyn engine │
+│  Claude Desktop,     │ ◀──────── │  217 tools · 4 modes      │ ◀───────────────── │  176 handlers + Roslyn engine │
 │  Claude Code, Cline  │           │  127.0.0.1:8765           │                    │  runs on Civil 3D main thread │
 └──────────────────────┘           └─────────────┬─────────────┘                    └──────────────┬───────────────┘
                                                  │                                                 │

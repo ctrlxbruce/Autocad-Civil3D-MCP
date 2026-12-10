@@ -27,10 +27,11 @@ TOOLS = {
                                     "point_elevations": ("numbers", ""), "insert_intermediate": ("boolean", "")}),
     "assembly.list_stock": ("Common Civil 3D stock subassembly types by category (lanes, curbs, shoulders, daylight, ditches ...).",
                             {"category": ("string", "e.g. Basic, Lanes, Daylight")}),
-    "assembly.add_subassembly": ("Add a stock subassembly to an assembly, on the left, right or both sides, optionally hooked to a "
+    "assembly.add_subassembly": ("Add a stock subassembly (or a custom one from a .pkt file) to an assembly, on the left, right or both sides, optionally hooked to a "
                                  "point of another subassembly (e.g. a curb on the lane edge). Returns the created names.",
                                  {"assembly": ("string", "", True),
-                                  "type": ("string", "Stock class from assembly_list_stock, e.g. BasicLane", True),
+                                  "type": ("string", "Stock class from assembly_list_stock, e.g. BasicLane (not needed with pkt)"),
+                                  "pkt": ("string", "Full path of a Subassembly Composer .pkt file to import instead (see pkt_inspect)"),
                                   "side": ("string", "Left | Right (default) | Both"),
                                   "params": ("object", "Parameter values by name, e.g. {\"Width\": 3.5, \"Default Slope\": -2}"),
                                   "hook_to": ("string", "Name of a subassembly in this assembly to attach to"),

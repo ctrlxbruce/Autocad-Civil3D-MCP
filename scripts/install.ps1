@@ -11,7 +11,13 @@
     Safe to run again: it updates an existing installation.
 
 .PARAMETER Mode
-    full (default, 183 tools), lean (35 tools), code (8 tools) or search (10 tools listed, the rest found by name).
+    full (default, all tools), lean (common tools), code (C# only) or search (a few tools listed, the rest found by name).
+
+.PARAMETER ReadOnly
+    Claude may only read drawings: tools that change anything are not offered.
+
+.PARAMETER Confirm
+    Every change is previewed first; Claude has to repeat the same call (after you agree) to make it.
 
 .PARAMETER Python
     Path to a python.exe (3.10 or newer) to use instead of searching for one.
@@ -29,6 +35,8 @@
 param(
     [ValidateSet('full', 'lean', 'code', 'search')]
     [string]$Mode = 'full',
+    [switch]$ReadOnly,
+    [switch]$Confirm,
     [string]$Python,
     [string]$PluginDll,
     [switch]$SkipClaudeDesktop,
@@ -141,10 +149,16 @@ try {
 
     # ---------------------------------------------------------------- 4. Claude
     Write-Step '4/5  Connecting Claude'
+    $serverEnv = [ordered]@{ CIVIL3D_MCP_MODE = $Mode }
+    if ($ReadOnly) { $serverEnv['CIVIL3D_MCP_READ_ONLY'] = '1'; Write-Note 'Read-only: Claude can look at drawings but not change them.' }
+    if ($Confirm) { $serverEnv['CIVIL3D_MCP_CONFIRM'] = '1'; Write-Note 'Confirm mode: every change is previewed and has to be repeated to run.' }
+    $envArgs = @()
+    foreach ($k in $serverEnv.Keys) { $envArgs += @('--env', ('{0}={1}' -f $k, $serverEnv[$k])) }
+    $serverEnv = [pscustomobject]$serverEnv
     $entry = [pscustomobject][ordered]@{
         command = $VenvPy
         args    = @($ServerPy)
-        env     = [pscustomobject]@{ CIVIL3D_MCP_MODE = $Mode }
+        env     = $serverEnv
     }
     $connected = 0
 
@@ -177,8 +191,7 @@ try {
             Write-Note 'Claude Code not found, skipped.'
         } else {
             Invoke-Quiet $claude @('mcp', 'remove', $ServerName, '--scope', 'user') | Out-Null
-            $r = Invoke-Quiet $claude @('mcp', 'add', $ServerName, '--scope', 'user',
-                                        '--env', "CIVIL3D_MCP_MODE=$Mode", '--', $VenvPy, $ServerPy)
+            $r = Invoke-Quiet $claude (@('mcp', 'add', $ServerName, '--scope', 'user') + $envArgs + @('--', $VenvPy, $ServerPy))
             if ($r.Code -eq 0) {
                 Write-Ok "Claude Code: added '$ServerName' for your user"
                 $connected++

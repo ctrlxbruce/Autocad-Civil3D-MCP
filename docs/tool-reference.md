@@ -1,6 +1,6 @@
 # Tool reference
 
-**183 tools** in `full` mode. In Claude the dots become underscores (`drafting.line` → `drafting_line`).
+**217 tools** in `full` mode. In Claude the dots become underscores (`drafting.line` → `drafting_line`).
 
 Points are `[x, y]` or `[x, y, z]`. Angles are degrees, except in `props_set`, `props_call` and C# code, which use radians.
 
@@ -11,11 +11,17 @@ Mode column: **C** = loaded in `code` mode, **L** = loaded in `lean` mode, all t
 
 | Tool | Mode | What it does | Inputs (**bold** = required) |
 |---|---|---|---|
-| `code_execute` | C | Run C# that CHANGES the drawing (transaction is committed). C# runs INSIDE Civil 3D with the full AutoCAD + Civil 3D .NET API (Roslyn). Globals: Document, CivilDoc, Database, Transaction (already open), Editor, Ctx (helpers: Ctx.Find("EG") → ObjectId by name/handle, Ctx.Add(entity) → adds to current space, Ctx.StyleId(category,name), Ctx.EnsureLayer(name), Ctx.ModelSpace()), Inputs (dict of your inputs), Print(x) for notes. Imported: System, System.Linq, Autodesk.AutoCAD.DatabaseServices/Geometry/ApplicationServices/EditorInput/Colors, Autodesk.Civil, Autodesk.Civil.ApplicationServices, Autodesk.Civil.DatabaseServices, Civil3DMcp (Conv.ToPoint3d, Conv.ToColor...). 'Entity' = AutoCAD Entity, 'Surface' = Civil Surface; use full names for styles (Autodesk.Civil.DatabaseServices.Styles.SurfaceStyle). Do NOT start/commit transactions yourself. End with `return <value>;` to get data back as JSON. Check skills_search first for a ready template. | **code**, inputs |
-| `code_query` | C | Run C# READ-ONLY (transaction always rolled back, nothing changes). Use for questions/reports. C# runs INSIDE Civil 3D with the full AutoCAD + Civil 3D .NET API (Roslyn). Globals: Document, CivilDoc, Database, Transaction (already open), Editor, Ctx (helpers: Ctx.Find("EG") → ObjectId by name/handle, Ctx.Add(entity) → adds to current space, Ctx.StyleId(category,name), Ctx.EnsureLayer(name), Ctx.ModelSpace()), Inputs (dict of your inputs), Print(x) for notes. Imported: System, System.Linq, Autodesk.AutoCAD.DatabaseServices/Geometry/ApplicationServices/EditorInput/Colors, Autodesk.Civil, Autodesk.Civil.ApplicationServices, Autodesk.Civil.DatabaseServices, Civil3DMcp (Conv.ToPoint3d, Conv.ToColor...). 'Entity' = AutoCAD Entity, 'Surface' = Civil Surface; use full names for styles (Autodesk.Civil.DatabaseServices.Styles.SurfaceStyle). Do NOT start/commit transactions yourself. End with `return <value>;` to get data back as JSON. Check skills_search first for a ready template. | **code**, inputs |
+| `code_execute` | C | Run C# that CHANGES the drawing (transaction is committed). C# runs INSIDE Civil 3D with the full AutoCAD + Civil 3D .NET API (Roslyn). Globals: Document, CivilDoc, Database, Transaction (already open), Editor, Ctx (helpers: Ctx.Find("EG") → ObjectId by name/handle, Ctx.Add(entity) → adds to current space, Ctx.StyleId(category,name), Ctx.EnsureLayer(name), Ctx.ModelSpace()), Inputs (dict of your inputs), Print(x) for notes. Imported: System, System.Linq, Autodesk.AutoCAD.DatabaseServices/Geometry/ApplicationServices/EditorInput/Colors, Autodesk.Civil, Autodesk.Civil.ApplicationServices, Autodesk.Civil.DatabaseServices, Civil3DMcp (Conv.ToPoint3d, Conv.ToColor...). 'Entity' = AutoCAD Entity, 'Surface' = Civil Surface; use full names for styles (Autodesk.Civil.DatabaseServices.Styles.SurfaceStyle). Do NOT start/commit transactions yourself. End with `return <value>;` to get data back as JSON. Check skills_search first for a ready template, and code_api_lookup when unsure of a class or method. | **code**, inputs |
+| `code_query` | C | Run C# READ-ONLY (transaction always rolled back, nothing changes). Use for questions/reports. C# runs INSIDE Civil 3D with the full AutoCAD + Civil 3D .NET API (Roslyn). Globals: Document, CivilDoc, Database, Transaction (already open), Editor, Ctx (helpers: Ctx.Find("EG") → ObjectId by name/handle, Ctx.Add(entity) → adds to current space, Ctx.StyleId(category,name), Ctx.EnsureLayer(name), Ctx.ModelSpace()), Inputs (dict of your inputs), Print(x) for notes. Imported: System, System.Linq, Autodesk.AutoCAD.DatabaseServices/Geometry/ApplicationServices/EditorInput/Colors, Autodesk.Civil, Autodesk.Civil.ApplicationServices, Autodesk.Civil.DatabaseServices, Civil3DMcp (Conv.ToPoint3d, Conv.ToColor...). 'Entity' = AutoCAD Entity, 'Surface' = Civil Surface; use full names for styles (Autodesk.Civil.DatabaseServices.Styles.SurfaceStyle). Do NOT start/commit transactions yourself. End with `return <value>;` to get data back as JSON. Check skills_search first for a ready template, and code_api_lookup when unsure of a class or method. | **code**, inputs |
+| `code_api_lookup` | C | Look up the AutoCAD / Civil 3D .NET API loaded in Civil 3D before writing C#: signatures of classes, methods, properties (marked static where they are). query: words, e.g. 'ImportPoints' or 'surface elevation'; or type: every member of one class, e.g. 'CogoPointCollection'. | query, type, limit |
+| `standards_learn_from_dwg` |  | Learn the standards of an APPROVED drawing: reads the .dwg (opened in the background, read only, never changed) and returns the text styles and fonts, dimension and leader styles, layers, layouts, blocks it defines, how much each is used, and a draft rules.md. Show the draft to the user, let them correct it, then save it with standards_save. | **path**, max_entities |
+| `standards_apply` |  | Make the ACTIVE drawing follow the project standards: create the standard's text styles, layers and dimension styles that are missing and correct the ones that differ (font, height, colour, linetype, lineweight, dimension values); existing leader styles are corrected, not created. Preview it first with doc_preview and tell the user what changes. Arrows and unloaded linetypes are reported, not set. | sections, names, create_missing, fix_existing |
+| `standards_check` |  | Check the ACTIVE drawing against the project standards (global + project): fonts and text styles, dimension and leader styles, layer colour/linetype/lineweight and naming, layout paper and plot style, ByLayer, text outside the standard. Changes nothing. |  |
 | `skills_list` | C | List the C# skill templates (by category: surfaces, points, alignments, drawing, geometry, pipes, workflows). | category |
 | `skills_search` | C | Search skill templates by words, e.g. 'contour smoothing', 'import csv', 'volume'. | **query** |
 | `skills_read` | C | Read a skill template (code + example inputs) to adapt and run with code_execute / code_query. | **name** |
+| `skills_save` | L | Save a C# script that worked as the user's own skill (category 'my'), so it can be found with skills_search and run again later. Ask the user first. Doesn't touch the drawing. | **name**, **description**, **code**, example_inputs, mode, tags, overwrite, scope |
+| `skills_delete` |  | Delete one of the user's own saved skills (category 'my'). Built-in skills can't be deleted. | **name** |
 
 ## Core, query, properties, fallback
 
@@ -28,6 +34,7 @@ Mode column: **C** = loaded in `code` mode, **L** = loaded in `lean` mode, all t
 | `doc_get_sysvar` |  | Read a system variable (e.g. DIMSCALE, LTSCALE, PDMODE). | **name** |
 | `doc_set_sysvar` |  | Set a system variable. Security variables (SECURELOAD, TRUSTEDPATHS...) can't be changed. | **name**, **value** |
 | `doc_zoom_extents` |  | Zoom to extents. |  |
+| `doc_image` | L | A picture (PNG) of what the active drawing window shows now, so you can look at your work. Call doc_zoom_extents first to see everything. Costs tokens: use it to check results, not after every step. | width |
 | `doc_summary` | L | Short, size-capped picture of a drawing (good first call on large drawings): object counts by type and layer, extents, a spatial grid of where objects are, Civil 3D object counts, xrefs and layouts. | top, grid |
 | `doc_save` |  | Save the drawing (QSAVE) or Save As when path is given. | path |
 | `doc_undo` | L | Undo Claude's own last changes in the active drawing (one step = one tool call that changed it; a zoom after it is undone with it). Refuses when the drawing was changed another way since (by the user, a command-line command, a layout or system-variable change), so it never undoes the user's work; then the user can press Ctrl+Z in Civil 3D. | steps |
@@ -40,6 +47,9 @@ Mode column: **C** = loaded in `code` mode, **L** = loaded in `lean` mode, all t
 | `entity_delete` | L | Delete objects. | **handles** |
 | `measure_distance` | L | Distance, 2D distance, angle and deltas between two points. | **p1**, **p2** |
 | `measure_entity` | L | Length, area, start/end and extents of an object. | **handle** |
+| `doc_audit` |  | Drawing health report (changes nothing): units and coordinate system, xrefs and their status, surfaces/corridors that are out of date, proxy objects, zero-length and duplicate lines, objects on layer 0 or on off/frozen layers, and how many unused definitions could be purged. |  |
+| `doc_purge` |  | Remove unused definitions (like PURGE): blocks, layers, linetypes, text_styles, dim_styles, mleader_styles. Preview it with doc_preview first and tell the user what goes. | kinds |
+| `doc_standards_check` |  | Check model space against simple CAD standards you give (changes nothing): layer names (regex and/or allowed list), allowed text styles, and properties left ByLayer. | layer_pattern, allowed_layers, text_styles, bylayer_properties |
 
 ## Preview (dry run)
 
@@ -178,6 +188,8 @@ Mode column: **C** = loaded in `code` mode, **L** = loaded in `lean` mode, all t
 | `surface_style_contours` |  | Set contour settings on a SURFACE STYLE: intervals, base elevation, CONTOUR SMOOTHING, and show/hide components (MajorContour, MinorContour, Triangles, Points, Boundary, Elevations, Slopes, SlopeArrows, Watersheds, UserContours, Gridded). | **style**, major_interval, minor_interval, base_elevation, smooth, smoothing_type, smoothing_amount, depression_ticks, show |
 | `surface_analysis` |  | Elevation or slope analysis: split the surface's range into equal bands, save them on the surface (visible when its style shows Elevations / Slopes) and return them. Slopes are fractions (0.05 = 5 %). watershed returns the existing watershed data. | **surface**, kind, ranges |
 | `surface_volume` |  | Cut/fill between two surfaces (creates a TIN volume surface) or read an existing one. | base, comparison, name, volume_surface, cut_factor, fill_factor |
+| `surface_compare_points` |  | QA: compare a surface with surveyed check points (COGO points, a point group, or points [[x,y,z],...]): mean, RMSE, standard deviation, worst points, share within tolerance. | **surface**, point_group, points, tolerance, worst |
+| `surface_compare_surfaces` |  | QA: elevation difference of two surfaces on a grid over their overlap (comparison - base): stats, histogram, worst places. For volumes use surface_volume. | **base**, **comparison**, spacing, tolerance, bin_size, worst |
 
 ## Alignments & profiles
 
@@ -198,6 +210,7 @@ Mode column: **C** = loaded in `code` mode, **L** = loaded in `lean` mode, all t
 | `profile_info` |  | Profile summary and PVIs with grades. | **profile** |
 | `profile_elevation_at` |  | Profile elevation at station(s). | **profile**, station, stations |
 | `profile_view_create` |  | Create a profile view (draws all profiles of the alignment). | **alignment**, **position**, name, style, band_set, elevation_min, elevation_max |
+| `profile_compare` |  | QA: compare two profiles of one alignment station by station (other - profile), e.g. as-built against design: stats, worst stations and a table. | **alignment**, **profile**, **other_profile**, interval, tolerance, worst |
 
 ## Assemblies, corridors, sections, grading, parcels
 
@@ -213,7 +226,7 @@ Mode column: **C** = loaded in `code` mode, **L** = loaded in `lean` mode, all t
 | `featureline_from_entity` |  | Feature line from a polyline/line/arc, optional elevations from surface. | **entity**, name, site, surface, insert_intermediate, style |
 | `featureline_set_elevations` |  | Set feature line elevations from surface, raise, or per point. | **featureline**, surface, raise, point_elevations, insert_intermediate |
 | `assembly_list_stock` |  | Common Civil 3D stock subassembly types by category (lanes, curbs, shoulders, daylight, ditches ...). | category |
-| `assembly_add_subassembly` |  | Add a stock subassembly to an assembly, on the left, right or both sides, optionally hooked to a point of another subassembly (e.g. a curb on the lane edge). Returns the created names. | **assembly**, **type**, side, params, hook_to, hook_point_code, name |
+| `assembly_add_subassembly` |  | Add a stock subassembly (or a custom one from a .pkt file) to an assembly, on the left, right or both sides, optionally hooked to a point of another subassembly (e.g. a curb on the lane edge). Returns the created names. | **assembly**, type, pkt, side, params, hook_to, hook_point_code, name |
 | `assembly_subassembly_params` |  | Parameter names, types and values of a subassembly, plus its point codes (for hooking). | **subassembly** |
 | `assembly_info` |  | An assembly's subassemblies with side and what each is hooked to. | **assembly** |
 | `site_create` |  | Create a site. | **name** |
@@ -266,6 +279,47 @@ Mode column: **C** = loaded in `code` mode, **L** = loaded in `lean` mode, all t
 | `qc_stopping_distance` |  | Stopping sight distance and the minimum crest / sag K for a design speed. | **design_speed**, grade, standard, reaction_time |
 | `qc_profile_k_values` |  | Check every vertical curve of a profile: K = L / A against the minimum for the design speed. | **profile**, **design_speed**, standard, reaction_time |
 | `qc_alignment` |  | Check every horizontal curve radius of an alignment against R min = V² / (127 (e + f)). | **alignment**, **design_speed**, standard, max_superelevation, side_friction |
+
+## Labels
+
+| Tool | Mode | What it does | Inputs (**bold** = required) |
+|---|---|---|---|
+| `labels_surface_spot` |  | Spot elevation labels on a surface at the given points. | **surface**, **points**, marker_style, style, layer |
+| `labels_surface_slope` |  | A slope label on a surface: one-point at point, or two-point from point to point2. | **surface**, **point**, point2, style, layer |
+| `labels_station_offset` |  | Station and offset labels from an alignment at the given points. | **alignment**, **points**, marker_style, style, layer |
+| `labels_note` |  | A Civil 3D note label at a point, optionally with your own text instead of the style's. | **point**, text, marker_style, style, layer |
+| `labels_segment` |  | A general segment label (length, bearing...) on a line, arc or polyline, at a ratio along it. | **handle**, ratio, style, layer |
+
+## Junction geometry
+
+| Tool | Mode | What it does | Inputs (**bold** = required) |
+|---|---|---|---|
+| `road_kerb_return` |  | Round a junction corner between two straight kerb lines with a kerb return: one radius, or a three-centred return with radii [R1, R2, R3] (R1 and R3 the end arcs). Draws the return as a polyline; trim: true shortens the kerb lines to the tangent points. Radii come from your standard. | **line1**, **line2**, radius, radii, end_angles, trim, layer |
+| `road_taper` |  | Draw a taper (lane gain, flare): straight, or a reverse curve of two equal arcs tangent at both ends, shifting sideways by offset over length. | **start**, **length**, **offset**, direction, along, type, layer |
+| `road_turn_check` |  | Simplified turning check of a vehicle path (polyline = centre of the front axle): each arc's radius against the vehicle's minimum, off-tracking R - sqrt(R^2 - wheelbase^2) and swept width. Not a swept-path simulation (Vehicle Tracking / AutoTURN). | **path**, **min_radius**, **wheelbase**, **width** |
+
+## Data shortcuts & LandXML
+
+| Tool | Mode | What it does | Inputs (**bold** = required) |
+|---|---|---|---|
+| `ds_status` |  | Data shortcuts: working folder, current project, all projects, the published shortcuts (and whether any are broken), and what the active drawing could publish. |  |
+| `ds_set_project` |  | Set the data shortcut working folder and/or current project (create: true makes a new project folder). Changes Civil 3D's data shortcut setting for the user, not the drawing: ask first. | **project**, working_folder, create, description |
+| `ds_publish` |  | Publish data shortcuts from the active drawing (it must be saved) to the current project: the named surfaces, alignments, profiles, pipe networks, corridors... or all. | names |
+| `ds_create_reference` |  | Bring a published data shortcut into the active drawing as a reference. | **name**, type |
+| `landxml_export` |  | Write surfaces (TIN points and faces), alignments (lines, curves, spirals) with their profiles, and/or COGO points to a LandXML 1.2 file for other software. Writes only the .xml file you name. | **path**, surfaces, alignments, points, overwrite |
+
+## Autodesk help & Civil 3D instances
+
+| Tool | Mode | What it does | Inputs (**bold** = required) |
+|---|---|---|---|
+| `help_search` |  | Search the Autodesk Civil 3D help installed on this PC (offline help) for how to do something in Civil 3D. Returns matching topics with a snippet; read one with help_read. | **query**, limit |
+| `help_read` |  | Read one topic of the Autodesk Civil 3D offline help found with help_search. | **topic** |
+| `pkt_inspect` |  | Read a Subassembly Composer .pkt file (no Civil 3D needed): is the package sound, what is it, and which parameters it takes with defaults. Use it before adding a custom subassembly to an assembly. | **path** |
+| `standards_get` |  | The project's drawing standards: global rules plus the project's own (project wins), as rules text and values (fonts, text, dimension and leader styles, layers, layouts). Read them before drawing; they are also shown when you call doc_info. | project_folder |
+| `standards_save` |  | Save drawing standards the user approved: rules_md (text) and/or standards (values), at scope 'global' or 'project' (the .civil3d-mcp folder of the drawing's project). Merged by name into what exists unless replace. Show the user the draft first and save only after they agree. | **scope**, rules_md, standards, project_folder, replace |
+| `standards_learn_from_pdf` |  | Learn what an approved PDF shows (no Civil 3D needed): page size, fonts (embedded or not), text sizes, line weights and colours, and layer names if the PDF has layers, plus a draft rules.md. A PDF has no styles: learn dimension and leader styles from the DWG. Show the draft to the user before saving. | **path**, max_pages |
+| `system_instances` |  | List every running Civil 3D the plugin answers in: port, version and active drawing. |  |
+| `system_use_instance` |  | Work in the Civil 3D on this port from now on (when several are open). Ask the user which. | **port** |
 
 ## Civil objects & styles
 

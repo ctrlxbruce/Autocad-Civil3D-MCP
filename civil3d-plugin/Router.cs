@@ -49,6 +49,9 @@ namespace Civil3DMcp
             {
                 var active = Application.DocumentManager.MdiActiveDocument;
                 if (active != null) reply["doc"] = DocIds.Meta(active);
+                // Every real change and every refused change goes into the audit log.
+                if (!dryRun && tool != null && Tools.TryGetValue(tool, out var e) && !e.ro)
+                    Audit.Tool(active, tool, args, reply);
             }
             catch { }
             return reply;
@@ -62,7 +65,12 @@ namespace Civil3DMcp
             if (tool == "system.ping")
                 // features: what this plugin understands, so a newer MCP server never relies on what it can't do
                 // (an older plugin would ignore dry_run and run the tool for real).
-                return Ok(new { pong = true, tools = Count, version = "1.2.0", features = new[] { "drawing_lock", "preview" } });
+                return Ok(new
+                {
+                    pong = true, tools = Count, version = "1.3.0", port = PluginEntry.Port, pid = Environment.ProcessId,
+                    features = new[] { "drawing_lock", "preview", "request_id", "edit_permission", "image" },
+                    edit_permission = EditPermission.Enabled ? "asks once per drawing" : "off (CIVIL3D_MCP_ASK=0)"
+                });
             if (tool == "system.list_tools")
                 return Ok(Tools.Keys.OrderBy(k => k).ToList());
 
@@ -81,7 +89,8 @@ namespace Civil3DMcp
             // Civil 3D makes one undo step every time a tool locks the drawing, even when nothing changes (tested
             // on 2025). Reads (except C# code, which may draw and roll back) and tools that only queue a command
             // don't lock, so every Ctrl+Z undoes a real change and doc_undo can count exactly.
-            bool locked = dryRun || !(UndoTracker.NoTransaction.Contains(tool) || (entry.ro && tool != "code.query"));
+            bool locked = dryRun || UndoTracker.ReadWithLock.Contains(tool)
+                          || !(UndoTracker.NoTransaction.Contains(tool) || (entry.ro && tool != "code.query"));
             if (locked)
             {
                 // Civil 3D runs our jobs even while the user is in the middle of a command (tested: a LINE waiting
@@ -92,6 +101,12 @@ namespace Civil3DMcp
                 if (!string.IsNullOrEmpty(active))
                     return Fail($"Civil 3D is busy: the {active} command is running. Nothing was changed. "
                                 + "Finish it or press Esc in Civil 3D, then try again.");
+            }
+            // The first change to each drawing asks the user in Civil 3D (EditPermission); reads and previews don't.
+            if (!dryRun && !entry.ro)
+            {
+                var denied = EditPermission.Check(doc, tool);
+                if (denied != null) return Fail(denied);
             }
             bool committed = false, ok = false;
             UndoTracker.BeginRun(doc);
@@ -142,7 +157,7 @@ namespace Civil3DMcp
             using (var tr = doc.Database.TransactionManager.StartTransaction())
             {
                 var ctx = new Ctx(doc, tr);
-                bool abort = dryRun || entry.ro || UndoTracker.NoTransaction.Contains(tool);
+                bool abort = dryRun || entry.ro || UndoTracker.NoTransaction.Contains(tool) || UndoTracker.ReadWithLock.Contains(tool);
                 // A preview reports what would change; a real change is measured the same way and verified after
                 // the commit (see ChangeLog). Reads and command-only tools need neither.
                 if (dryRun || !abort) log = new ChangeLog(doc.Database, tr);
