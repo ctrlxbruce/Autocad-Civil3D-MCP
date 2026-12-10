@@ -597,7 +597,7 @@ def test_standards_store_and_merge():
     import tempfile
     import standards_lib as sl
     saved = os.environ.get("CIVIL3D_STANDARDS_DIR")
-    root = Path(tempfile.mkdtemp())
+    root = Path(tempfile.mkdtemp()).resolve()          # full names: Windows runners hand out RUNNER~1-style short paths
     os.environ["CIVIL3D_STANDARDS_DIR"] = str(root / "global")
     try:
         # merge: objects key by key, named lists by name, other lists replaced
@@ -659,7 +659,7 @@ def test_standards_in_the_session():
 
     port = 18770
     seen = []
-    root = Path(tempfile.mkdtemp())
+    root = Path(tempfile.mkdtemp()).resolve()          # full names: Windows runners hand out RUNNER~1-style short paths
     gdir = root / "g"
     proj = root / "p"
     (proj / ".civil3d-mcp").mkdir(parents=True)
@@ -792,7 +792,7 @@ def test_defaults_from_standards():
 def test_project_skills():
     import tempfile
     import skills_lib
-    root = Path(tempfile.mkdtemp())
+    root = Path(tempfile.mkdtemp()).resolve()          # full names: Windows runners hand out RUNNER~1-style short paths
     saved_env = os.environ.get("CIVIL3D_USER_SKILLS_DIR")
     os.environ["CIVIL3D_USER_SKILLS_DIR"] = str(root / "user")
     try:
