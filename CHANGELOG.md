@@ -59,8 +59,9 @@ labels and junction tools 21; data shortcuts (read only), LandXML export, instan
 project standards 14 (learned from Civil 3D's template and from a test drawing, wrong font and layer name caught)
 and 12 more for applying standards, defaults in tools and a PDF plotted by Civil 3D. The 66
 security, 17 preview, 10 verify-after-write and 8 undo checks still pass. Not tested: two Civil 3D at once (covered by
-automated tests with two fake plugins), publishing data shortcuts, the offline help (not installed on the test PC), and
-Civil 3D 2026 / 2027.
+automated tests with two fake plugins), publishing data shortcuts, and the offline help (not installed on the test PC).
+Civil 3D 2026 and 2027: the maintainer installed this release from GitHub on both and it worked; the full live
+suite was run on Civil 3D 2025 only.
 
 ## 1.2.0 (2026-11-23)
 

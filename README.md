@@ -3,7 +3,7 @@
 [![CI](https://github.com/ctrlxbruce/Autocad-Civil3D-MCP/actions/workflows/ci.yml/badge.svg)](https://github.com/ctrlxbruce/Autocad-Civil3D-MCP/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Version 1.3.0](https://img.shields.io/badge/version-1.3.0-blue)](CHANGELOG.md)
-![Civil 3D 2025 | 2026](https://img.shields.io/badge/Civil%203D-2025%20%7C%202026-0696D7)
+![Civil 3D 2025 | 2026 | 2027](https://img.shields.io/badge/Civil%203D-2025%20%7C%202026%20%7C%202027-0696D7)
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)
 ![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB)
 ![MCP](https://img.shields.io/badge/MCP-server-black)
@@ -68,7 +68,7 @@ code inside Civil 3D, starting from a library of tested templates.
 | You need | Notes |
 |---|---|
 | **Windows 10 or 11** (64-bit) | |
-| **Autodesk Civil 3D 2025 or 2026** | Full Civil 3D. Plain AutoCAD is not supported. Tested on Civil 3D 2025; 2026 is supported but not yet tested. Civil 3D 2027 runs on .NET 10 and is not supported yet. |
+| **Autodesk Civil 3D 2025, 2026 or 2027** | Full Civil 3D. Plain AutoCAD is not supported. Fully live-tested on Civil 3D 2025. The maintainer installed it from GitHub on 2026 and 2027 and it worked there too (not run through the full test suite). |
 | **Python 3.10 or newer** | The installer finds it, even if it isn't on PATH. Don't have it? Get it from [python.org](https://www.python.org/downloads/) (tick **"Add python.exe to PATH"**) or run `winget install -e --id Python.Python.3.12`. |
 | **Claude** | [Claude Desktop](https://claude.ai/download) and/or Claude Code. Other MCP clients (Cline, Cursor ...) work with the [manual setup](#installation). |
 
@@ -111,7 +111,7 @@ The normal Claude chat can't run programs on your computer, so it can't install 
 
 | Step | What happens |
 |---|---|
-| 1 | Checks that Civil 3D is closed, and looks for Civil 3D 2025 / 2026 |
+| 1 | Checks that Civil 3D is closed, and looks for Civil 3D 2025 / 2026 / 2027 |
 | 2 | Copies the plugin to `%APPDATA%\Autodesk\ApplicationPlugins\Civil3DMcp.bundle`, so Civil 3D loads it every time it starts |
 | 3 | Finds Python 3.10+ (even if it isn't on PATH) and creates a private environment in `mcp-server\.venv` with the packages the server needs. If the project folder is too deep for Windows' 260-character path limit, it uses `%LOCALAPPDATA%\Civil3DMcp\venv` instead |
 | 4 | Adds the `civil3d` server to **Claude Desktop** and **Claude Code**, whichever you have. Your other Claude settings are kept, and the old Claude Desktop config is saved as `claude_desktop_config.json.civil3d-backup` |
@@ -416,7 +416,7 @@ Version 1.1.0 added 24 tools, tested live the same way (47 checks, all passed): 
 PVC pipe at 1 % gives 32.8 L/s full, as by hand), Rational runoff, time of concentration, catchment area, low point
 and flow path, stock subassemblies hooked into a corridor, earthwork, pipe lengths and a BOQ with CSV, stopping
 sight distance, K values and curve radii (AASHTO and IRC), a decimal-comma point file, and the drawing summary.
-Not yet tested: adding pressure parts (see above), xrefs and DWG import, and Civil 3D 2026.
+Not yet tested: adding pressure parts (see above), xrefs and DWG import, and the full test suite on Civil 3D 2026 / 2027 (only an install check was done there).
 
 Version 1.2.0 added search mode, the drawing lock, preview, undo, the busy check and verify after write, each
 tested live in Civil 3D 2025 (drawing lock 12, preview 17, undo 12, busy check 9, verify after write 10 checks,

@@ -8,7 +8,7 @@
                     UpgradeCode="{518F88FD-12EE-4329-908B-7837ED83D9E0}">
   <CompanyDetails Name="Civil3D MCP" />
   <Components>
-    <!-- R25.0 = Civil 3D 2025, R25.1 = 2026. 2027 (R26.x) runs on .NET 10 and is not supported yet. -->
+    <!-- R25.0 = Civil 3D 2025, R25.1 = 2026. 2027 (R26.x) uses .NET 10; the maintainer installed this build there and it worked. -->
     <RuntimeRequirements OS="Win64" Platform="Civil3D" SeriesMin="R25.0" SeriesMax="R25.9" />
     <ComponentEntry AppName="Civil3DMcp" ModuleName="./Contents/Civil3DMcp.dll"
                     LoadOnAutoCADStartup="True" LoadOnCommandInvocation="False" />
