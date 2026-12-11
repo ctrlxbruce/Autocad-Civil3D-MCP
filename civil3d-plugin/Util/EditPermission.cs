@@ -22,7 +22,7 @@ namespace Civil3DMcp
         private static readonly Dictionary<string, DateTime> DeniedUntil = new();
 
         /// <summary>Tools that only change the view or only write a file you name, so they never ask.</summary>
-        private static readonly HashSet<string> Harmless = new(StringComparer.OrdinalIgnoreCase) { "doc.zoom_extents", "landxml.export" };
+        private static readonly HashSet<string> Harmless = new(StringComparer.OrdinalIgnoreCase) { "doc.zoom_extents", "landxml.export", "lisp.save", "dynamo.save" };
 
         public static bool Enabled =>
             !string.Equals(Environment.GetEnvironmentVariable("CIVIL3D_MCP_ASK"), "0", StringComparison.Ordinal);

@@ -56,6 +56,8 @@ namespace Civil3DMcp
 
         public static bool IsBlockedSysvar(string name) => BlockedSysvars.Contains(name?.Trim() ?? "");
 
+        public static bool IsBlockedCommand(string word) => BlockedCommands.Contains(word?.Trim() ?? "");
+
         public static IEnumerable<string> BlockedSysvarNames => BlockedSysvars;
 
         /// <summary>Throws when command-line text would run AutoLISP, start a program, load code or quit.</summary>

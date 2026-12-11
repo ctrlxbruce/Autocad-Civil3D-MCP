@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.4.0 (2026-12-11)
+
+11 new tools (228 in total): AutoLISP routines and Dynamo graphs in trusted folders, and the commands of the ENCivil plugin.
+
+**After updating:** close Civil 3D, run `install.bat` again, then restart Claude.
+
+### New
+
+- **AutoLISP**: `lisp_list`, `lisp_read`, `lisp_save` and `lisp_run`. Routines live in `%APPDATA%\Civil3DMcp\lisp`
+  (all your work) or `.civil3d-mcp\lisp` in a project (wins on equal names). Only files in those folders run, never a
+  path Claude supplies. A routine that uses something able to start programs, delete or write files, reach the registry
+  or network, change security settings or load other code is refused when saved and again when run (a text scan, so a
+  second line of defence, not a sandbox). `lisp_read` gives a checksum that `lisp_run` can require, so a file changed in
+  between is refused. Civil 3D's `SECURELOAD` still applies and the MCP never changes it. `doc_run_command` still
+  refuses AutoLISP.
+- **ENCivil**: `encivil_info` (installed version, its commands with what each does and whether it changes the drawing,
+  its config files) and `encivil_run` (runs a command from the bundle's manifest, typing the answers to its prompts).
+  `ENC_TESTDATA` opens a new drawing, so it is refused.
+- **Dynamo**: `dynamo_list`, `dynamo_read`, `dynamo_save`, `dynamo_run`, `dynamo_result`. Graphs live in
+  `%APPDATA%\Civil3DMcp\dynamo` or `.civil3d-mcp\dynamo` in a project. `dynamo_run` uses Civil 3D's own
+  `AeccRunDynamoScript` command (no Dynamo window) on a private copy, and can set the graph's input nodes by name.
+  `dynamo_result` reports what Dynamo printed (finished or failed, warnings, the failing node). Python nodes, custom
+  nodes, packages and nodes that write or delete files, start programs or use the web are refused when saved and again
+  when run (a scan of the graph's JSON, not a sandbox).
+- The run tools ask for the drawing permission (`MCPALLOW`), appear in the audit log, are refused while a command is running,
+  and end `doc_undo`'s list (Ctrl+Z in Civil 3D undoes them). `lisp_save` only writes a file, so it never asks.
+
+### Tested
+
+Civil 3D 2025, blank drawing: 26 live checks of the LISP and ENCivil tools and 28 of the Dynamo tools, all passed (7
+dangerous routines and 5 dangerous graphs refused, a routine and a graph drew their lines, a graph input changed the
+line's length, a failing node was reported, ENCivil's `ENC_ABOUT` ran and changed nothing). The 66 security, 17 preview, 10 verify-after-write,
+8 undo and 13 permission / audit / API lookup checks still pass. Not tested: the ENCivil commands that change a
+drawing, and a project-level lisp folder (the test drawing was unsaved).
+
 ## 1.3.0 (2026-12-04)
 
 34 new tools (217 in total): Claude can look at the drawing, ask before editing it, and keep a record. Plus project

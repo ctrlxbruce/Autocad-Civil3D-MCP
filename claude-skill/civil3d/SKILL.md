@@ -53,6 +53,12 @@ The user watches Civil 3D next to this chat, so every change shows up in their d
 - If `doc_info` says project standards are loaded, follow them for everything you draw or change, and run
   `standards_check` after a big piece of work. To teach new standards: `standards_learn_from_dwg` on an approved drawing,
   show the draft, fix it with the user, then `standards_save` (global or project).
+- AutoLISP and ENCivil: `lisp_list`, `lisp_read` (show the user the source before running a routine you did not write
+  in this chat), `lisp_save`, `lisp_run` (no result comes back: check with `doc_image` or `query_list`; undo is Ctrl+Z in
+  Civil 3D). Dynamo graphs: `dynamo_list`, `dynamo_read`, `dynamo_save` (DesignScript code or a whole graph), `dynamo_run`
+  (`inputs` by name), then `dynamo_result` for warnings and the failing node; the AutoCAD creation nodes need every
+  argument (layer, `Document.Current.ModelSpace`). If the user has the ENCivil plugin, `encivil_info` lists its commands and `encivil_run` runs one; read what
+  Civil 3D printed and ask before a step that changes things.
 - After drawing something, call `doc_zoom_extents` so the user can see it. To check the result yourself, call
   `doc_image` (a picture of the current view); don't call it after every small step, pictures cost tokens.
 - Before writing C#, look up unfamiliar classes and methods with `code_api_lookup` (it marks static members). When

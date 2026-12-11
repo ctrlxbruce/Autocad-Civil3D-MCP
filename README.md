@@ -13,7 +13,7 @@
 > *"Import survey.csv, build an EG surface with 1 m contours, then give me the cut/fill volume against FG."*
 
 Civil 3D MCP connects AI assistants (**Claude Desktop**, **Claude Code**, Cline and other MCP clients) to Autodesk Civil 3D.
-It ships with **217 ready-made tools** for drafting, COGO points, surfaces, alignments, profiles, corridors, sewer and
+It ships with **228 ready-made tools** for drafting, COGO points, surfaces, alignments, profiles, corridors, sewer and
 water networks, hydrology, quantities and PDF plotting. For anything those tools don't cover, Claude can write and run C#
 code inside Civil 3D, starting from a library of tested templates.
 
@@ -32,6 +32,7 @@ code inside Civil 3D, starting from a library of tested templates.
 - [Example prompts](#example-prompts)
 - [Modes: control token use](#modes-control-token-use)
 - [Troubleshooting](#troubleshooting)
+- [AutoLISP, Dynamo and the ENCivil plugin](#autolisp-dynamo-and-the-encivil-plugin)
 - [Safety and privacy](#safety-and-privacy)
 - [Updating and uninstalling](#updating-and-uninstalling)
 - [What is included](#what-is-included)
@@ -206,10 +207,10 @@ Set the mode with `CIVIL3D_MCP_MODE` in the config from Step 3.
 
 | Mode | Tools | Tool-list size | Best for |
 |---|---|---|---|
-| `full` (default) | 217 | ~30,800 tokens | Everyday work. Claude picks a ready tool, so calls are short and rarely fail. |
+| `full` (default) | 228 | ~32,600 tokens | Everyday work. Claude picks a ready tool, so calls are short and rarely fail. |
 | `lean` | 38 | ~5,600 tokens | Common drafting tools, property tools, drawing summary, preview, undo, code execution and skills |
 | `code` | 9 | ~1,200 tokens | Claude writes C# for everything, using the skills library |
-| `search` | 11 listed, all 217 usable | ~1,300 tokens | Saving tokens without losing tools. Claude sees 7 core tools (including `doc_preview`) plus `tools_search`, `tools_read` and `tools_call`, finds the tool it needs by words (such as "pipe slope") and runs it by name. |
+| `search` | 11 listed, all 228 usable | ~1,300 tokens | Saving tokens without losing tools. Claude sees 7 core tools (including `doc_preview`) plus `tools_search`, `tools_read` and `tools_call`, finds the tool it needs by words (such as "pipe slope") and runs it by name. |
 
 In `search` mode, read-only tools run through `tools_read` and everything that adds, changes or deletes runs
 through `tools_call`, so Claude can still ask before changing your drawing. It takes one extra step per new
@@ -275,6 +276,41 @@ plot style, allowed fonts, a layer naming pattern, ByLayer).
 and, if the PDF was exported with layers, their names, and drafts a `rules.md`. A PDF holds no dimension or leader styles,
 so learn those from the DWG; sizes are as plotted on paper.
 
+## AutoLISP, Dynamo and the ENCivil plugin
+
+**AutoLISP.** Keep the routines you already use (or ask Claude to write one) in a trusted folder: `%APPDATA%\Civil3DMcp\lisp`
+for all your work, or `.civil3d-mcp\lisp` in a project (the project's file wins on equal names). `lisp_list` shows them,
+`lisp_read` shows the source and a checksum, `lisp_save` stores a new one, and `lisp_run` loads one and runs a command it
+defines, typing the answers to its prompts. Only files in those two folders ever run, never a path Claude makes up.
+
+- A routine that uses something able to start programs, delete or write files, reach the registry or network, change
+  security settings or load other code (`startapp`, `vl-file-delete`, `vlax-create-object`, `load`, `setenv`,
+  `(command "SHELL")`...) is refused when it is saved and again when it is run. The scan reads the text, so it is a
+  second line of defence and not a sandbox: read what Claude wrote (`lisp_read`) before you run routines of other people.
+- Civil 3D's own `SECURELOAD` still applies. If it asks before loading from the folder, choose *Load once*, or add the
+  folder to Options > Files > Trusted Locations yourself (the MCP never changes security settings).
+- Drawing permission (`MCPALLOW`), the audit log and the busy check apply. A LISP result is not returned and `doc_undo`
+  can't reach behind it, so check the result (`doc_image`) and use Ctrl+Z in Civil 3D to take it back.
+
+**Dynamo.** Graphs (`.dyn`) work the same way, in `%APPDATA%\Civil3DMcp\dynamo` (all your work) or `.civil3d-mcp\dynamo`
+in a project. `dynamo_list` and `dynamo_read` show them (inputs, node kinds, the code in Code Blocks), `dynamo_save` stores
+one (give DesignScript code, or a whole `.dyn`), and `dynamo_run` runs it with Civil 3D's own "Run Dynamo script" command:
+no Dynamo window, and Civil 3D 2025 and later (it needs the Dynamo that ships with Civil 3D). `inputs` sets the graph's
+input nodes by name. A graph runs from a private copy, because that command refuses files under `AppData\Roaming`.
+
+- The scan refuses Python nodes, custom nodes and packages, and nodes that write, move or delete files, start programs or
+  use the web, both when saving and when running. It reads the graph's JSON, so like the LISP scan it is a second line of
+  defence, not a sandbox.
+- A run's result is not returned by the command, so `dynamo_result` reads what Dynamo printed (finished or failed, the
+  number of warnings and which node failed, roughly how many objects were added). Then check the drawing as usual.
+- `MCPALLOW`, the audit log and the busy check apply, and `doc_undo` can't reach behind a run: use Ctrl+Z in Civil 3D.
+  The AutoCAD creation nodes need every argument, for example a layer and the block (`Document.Current.ModelSpace`).
+
+**ENCivil.** If the ENCivil plugin is installed (`ENCivil.bundle` in `%APPDATA%\Autodesk\ApplicationPlugins`),
+`encivil_info` lists its commands (what each does, whether it changes the drawing) and shows its config files (layer
+standards, sheet setup, design values), and `encivil_run` runs one, typing the answers to its prompts. Only commands in
+its manifest run; `ENC_TESTDATA` opens a new drawing and is left to you.
+
 ## Safety and privacy
 
 - **Local only.** The plugin accepts connections only from your own computer (`127.0.0.1`). No other computer can connect to it.
@@ -312,7 +348,8 @@ so learn those from the DWG; sizes are as plotted on paper.
   would add, change and delete, then rolls everything back. Ask Claude to "preview first" before big deletes or
   edits. Tools that save, plot, switch layouts or use the command line can't be previewed and say so.
 - **Blocked commands.** `doc_run_command` refuses commands that start programs or open files outside Civil 3D
-  (`SHELL`, `START`, `BROWSER`…), load code (`NETLOAD`, `APPLOAD`, `SCRIPT`, VBA), close Civil 3D, and AutoLISP.
+  (`SHELL`, `START`, `BROWSER`…), load code (`NETLOAD`, `APPLOAD`, `SCRIPT`, VBA), close Civil 3D, and AutoLISP (use `lisp_run` for routines in your
+  trusted folders).
   `doc_set_sysvar` can't change security settings such as `SECURELOAD` or `TRUSTEDPATHS`.
 - **Code check.** Before running C# code, the plugin checks every name the compiler resolves (not just the text) and
   rejects scripts that start programs, write, move or delete files, use the network, registry or native code,
@@ -365,6 +402,7 @@ so learn those from the DWG; sizes are as plotted on paper.
 | **Quantities and cost** | 3 | Pipe lengths and part counts, earthwork from volume surfaces, BOQ with CSV export |
 | **Road checks** | 3 | Stopping sight distance, vertical curve K values, horizontal curve radii (AASHTO or IRC) |
 | **Civil styles** | 8 | List Civil objects; list, create, get and set any style collection; display components |
+| **AutoLISP, Dynamo and ENCivil** | 11 | `lisp_list` / `lisp_read` / `lisp_save` / `lisp_run` (routines in trusted folders, with a safety scan), `dynamo_list` / `dynamo_read` / `dynamo_save` / `dynamo_run` / `dynamo_result` (Dynamo graphs, same folders and scan idea), `encivil_info` / `encivil_run` (the ENCivil plugin's commands) |
 
 Every tool with its inputs: [`docs/tool-reference.md`](docs/tool-reference.md)
 
@@ -422,6 +460,9 @@ Version 1.2.0 added search mode, the drawing lock, preview, undo, the busy check
 tested live in Civil 3D 2025 (drawing lock 12, preview 17, undo 12, busy check 9, verify after write 10 checks,
 all passed; the 66 security checks from 1.1.0 still pass), and GitHub runs the automated tests on every push.
 
+Version 1.4.0 added AutoLISP routines in trusted folders, Dynamo graphs and the ENCivil plugin's commands (live-tested in
+Civil 3D 2025: 26 + 28 checks; the earlier security, verify, preview, undo and permission checks still pass).
+
 Version 1.3.0 added pictures, the edit permission question, the audit log, API lookup, saved scripts, drawing audit,
 comparisons, labels, junction geometry, data shortcuts, LandXML export, offline help, two Civil 3D at once and custom
 subassemblies, each tested live in Civil 3D 2025 (see the [changelog](CHANGELOG.md) for the counts).
@@ -436,7 +477,7 @@ subassemblies, each tested live in Civil 3D 2025 (see the [changelog](CHANGELOG.
 ```
 ┌──────────────────────┐   stdio   ┌───────────────────────────┐  TCP / JSON lines  ┌──────────────────────────────┐
 │  AI Assistant        │ ────────▶ │  MCP Server (Python)      │ ─────────────────▶ │  Civil 3D Plugin (.NET 8)    │
-│  Claude Desktop,     │ ◀──────── │  217 tools · 4 modes      │ ◀───────────────── │  176 handlers + Roslyn engine │
+│  Claude Desktop,     │ ◀──────── │  228 tools · 4 modes      │ ◀───────────────── │  181 handlers + Roslyn engine │
 │  Claude Code, Cline  │           │  127.0.0.1:8765           │                    │  runs on Civil 3D main thread │
 └──────────────────────┘           └─────────────┬─────────────┘                    └──────────────┬───────────────┘
                                                  │                                                 │

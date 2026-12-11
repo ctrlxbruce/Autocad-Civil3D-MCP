@@ -67,7 +67,7 @@ namespace Civil3DMcp
                 // (an older plugin would ignore dry_run and run the tool for real).
                 return Ok(new
                 {
-                    pong = true, tools = Count, version = "1.3.0", port = PluginEntry.Port, pid = Environment.ProcessId,
+                    pong = true, tools = Count, version = "1.4.0", port = PluginEntry.Port, pid = Environment.ProcessId,
                     features = new[] { "drawing_lock", "preview", "request_id", "edit_permission", "image" },
                     edit_permission = EditPermission.Enabled ? "asks once per drawing" : "off (CIVIL3D_MCP_ASK=0)"
                 });

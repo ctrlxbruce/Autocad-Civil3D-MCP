@@ -13,7 +13,7 @@ from tools import CODE_MODE, LEAN_MODE, all_tools  # noqa: E402
 from tools import (code, core, preview, drafting, modify, layers, annotation, blocks, layouts,  # noqa: E402
                    civil_points, civil_surfaces, civil_alignments, civil_corridors, civil_pipes, civil_pressure,
                    civil_hydraulics, civil_quantities, civil_styles, civil_labels, civil_junction,
-                   civil_exchange, local_extra)
+                   civil_exchange, local_extra, civil_lisp)
 
 OUT = ROOT / "docs" / "tool-reference.md"
 SECTIONS = [
@@ -28,6 +28,7 @@ SECTIONS = [
     (civil_quantities, "Quantities, cost estimate and road QC"), (civil_labels, "Labels"),
     (civil_junction, "Junction geometry"), (civil_exchange, "Data shortcuts & LandXML"),
     (local_extra, "Autodesk help & Civil 3D instances"), (civil_styles, "Civil objects & styles"),
+    (civil_lisp, "AutoLISP, Dynamo & ENCivil"),
 ]
 
 

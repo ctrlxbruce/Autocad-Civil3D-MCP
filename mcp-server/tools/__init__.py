@@ -9,13 +9,13 @@ Types: string, number, integer, boolean, object, array,
 from . import code, core, drafting, modify, layers, annotation, blocks, layouts
 from . import civil_points, civil_surfaces, civil_alignments, civil_corridors, civil_pipes, civil_styles
 from . import civil_pressure, civil_hydraulics, civil_quantities, preview, civil_labels, civil_junction
-from . import civil_exchange, local_extra
+from . import civil_exchange, local_extra, civil_lisp
 from . import meta
 
 MODULES = [code, core, drafting, modify, layers, annotation, blocks, layouts,
            civil_points, civil_surfaces, civil_alignments, civil_corridors, civil_pipes, civil_styles,
            civil_pressure, civil_hydraulics, civil_quantities, preview, civil_labels, civil_junction,
-           civil_exchange, local_extra]
+           civil_exchange, local_extra, civil_lisp]
 
 
 LOCAL = set(code.LOCAL_TOOLS) | set(preview.LOCAL_TOOLS) | set(local_extra.LOCAL_TOOLS)
@@ -55,7 +55,8 @@ READ_ONLY = {
     "qty.earthwork", "qty.pipe_lengths", "query.count_by_type", "query.list", "sections.sample_line_info",
     "skills.list", "skills.read", "skills.search", "styles.categories", "styles.dim_style_get", "styles.get",
     "styles.list", "styles.list_dim_styles", "styles.list_text_styles", "surface.elevation_at", "surface.info",
-    "system.list_tools", "system.ping",
+    "system.list_tools", "system.ping", "lisp.list", "lisp.read", "encivil.info",
+    "dynamo.list", "dynamo.read", "dynamo.result",
 }
 ADDITIVE = {
     "drafting.arc", "drafting.circle", "drafting.donut", "drafting.ellipse", "drafting.hatch", "drafting.line",
@@ -81,7 +82,7 @@ ADDITIVE = {
     "labels.segment", "road.taper", "ds.publish", "ds.create_reference", "landxml.export",
 }
 # These can reach beyond the drawing (command line, C# code), so they don't claim a closed world.
-OPEN_WORLD = {"doc.run_command", "code.execute"}
+OPEN_WORLD = {"doc.run_command", "code.execute", "lisp.run", "encivil.run", "dynamo.run"}
 
 
 def hints(name: str) -> dict:

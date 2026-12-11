@@ -171,6 +171,10 @@ INSTRUCTIONS = """You control Autodesk Civil 3D through these tools.
 - Project standards: when doc_info says they are loaded, follow them (fonts, text, layers, leaders, layouts) and run
   standards_check after a big piece of work. To teach new ones, learn them from an approved drawing with
   standards_learn_from_dwg, show the user the draft, and save only what they approve with standards_save.
+- AutoLISP: routines live in trusted folders (lisp_list / lisp_read / lisp_save / lisp_run); read one before running it,
+  and check the drawing afterwards (no result comes back). Dynamo graphs work the same way (dynamo_list / dynamo_read /
+  dynamo_save / dynamo_run, inputs by name); after dynamo_run call dynamo_result for what Dynamo printed. If the ENCivil
+  plugin is installed, encivil_info lists its commands and encivil_run runs one.
 - To see your result, doc_image returns a picture of the current view (after doc_zoom_extents to see everything).
 - Before writing C#, check unfamiliar classes or methods with code_api_lookup (it shows which members are static).
   When a script worked and the user will need it again, offer skills_save.
