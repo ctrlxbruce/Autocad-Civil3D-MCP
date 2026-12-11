@@ -56,7 +56,7 @@ READ_ONLY = {
     "skills.list", "skills.read", "skills.search", "styles.categories", "styles.dim_style_get", "styles.get",
     "styles.list", "styles.list_dim_styles", "styles.list_text_styles", "surface.elevation_at", "surface.info",
     "system.list_tools", "system.ping", "lisp.list", "lisp.read", "encivil.info",
-    "dynamo.list", "dynamo.read", "dynamo.result",
+    "dynamo.list", "dynamo.read", "dynamo.result", "automation.list",
 }
 ADDITIVE = {
     "drafting.arc", "drafting.circle", "drafting.donut", "drafting.ellipse", "drafting.hatch", "drafting.line",
@@ -82,7 +82,7 @@ ADDITIVE = {
     "labels.segment", "road.taper", "ds.publish", "ds.create_reference", "landxml.export",
 }
 # These can reach beyond the drawing (command line, C# code), so they don't claim a closed world.
-OPEN_WORLD = {"doc.run_command", "code.execute", "lisp.run", "encivil.run", "dynamo.run"}
+OPEN_WORLD = {"doc.run_command", "code.execute", "lisp.run", "encivil.run", "dynamo.run", "dynamo.code"}
 
 
 def hints(name: str) -> dict:

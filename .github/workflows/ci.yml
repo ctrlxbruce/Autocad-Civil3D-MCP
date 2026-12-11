@@ -36,6 +36,18 @@ jobs:
       - name: Catalogue vs C# handlers, protocol, modes, search, drawing lock, preview, verify after write
         run: python mcp-server/tests/test_server.py
 
+  scans:
+    name: Safety scans (C# tests, no Civil 3D)
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: LISP and Dynamo safety scans, project folders
+        run: dotnet run --project civil3d-plugin.Tests -c Release
+
   checks:
     name: Scripts, release DLL, tool reference
     runs-on: windows-latest

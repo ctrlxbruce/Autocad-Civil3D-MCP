@@ -9,6 +9,7 @@ import asyncio
 import json
 import sys
 import threading
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -109,6 +110,17 @@ def plugin_call(tool: str, args: dict, dry_run: bool = False) -> tuple[object, s
     return result, "\n\n".join(notes) or None
 
 
+def wait_for_dynamo(started: dict, seconds: int = 60) -> dict:
+    """After dynamo_run / dynamo_code: poll dynamo_result until the run is over (or the time is up) and attach it."""
+    result = {}
+    for _ in range(seconds):
+        result, _note = plugin_call("dynamo.result", {"run_id": started["run_id"]})
+        if isinstance(result, dict) and result.get("state") != "running":
+            break
+        time.sleep(1)
+    return {**started, "result": result}
+
+
 def _types(counts: dict) -> str:
     return ", ".join(f"{n} {t}" for t, n in counts.items())
 
@@ -172,8 +184,9 @@ INSTRUCTIONS = """You control Autodesk Civil 3D through these tools.
   standards_check after a big piece of work. To teach new ones, learn them from an approved drawing with
   standards_learn_from_dwg, show the user the draft, and save only what they approve with standards_save.
 - AutoLISP: routines live in trusted folders (lisp_list / lisp_read / lisp_save / lisp_run); read one before running it,
-  and check the drawing afterwards (no result comes back). Dynamo graphs work the same way (dynamo_list / dynamo_read /
-  dynamo_save / dynamo_run, inputs by name); after dynamo_run call dynamo_result for what Dynamo printed. If the ENCivil
+  and check the drawing afterwards (no result comes back). automation_list shows LISP, Dynamo and ENCivil in one call.
+  Dynamo works the same way (dynamo_list / dynamo_read / dynamo_save / dynamo_run, inputs by name; dynamo_code runs
+  DesignScript once, wait: true returns what Dynamo printed). If the ENCivil
   plugin is installed, encivil_info lists its commands and encivil_run runs one.
 - To see your result, doc_image returns a picture of the current view (after doc_zoom_extents to see everything).
 - Before writing C#, check unfamiliar classes or methods with code_api_lookup (it shows which members are static).
@@ -447,6 +460,7 @@ async def call_tool(name: str, arguments: dict | None) -> list:
     if plugin_tool is None:
         raise ValueError(f"Unknown tool {name}")
     args = {k: v for k, v in (arguments or {}).items() if v is not None}
+    wait = bool(args.pop("wait", False)) and plugin_tool in ("dynamo.run", "dynamo.code")
     if plugin_tool in META:
         try:
             step = run_meta(plugin_tool, args)
@@ -489,6 +503,8 @@ async def call_tool(name: str, arguments: dict | None) -> list:
                 if ask is not None:
                     return [types.TextContent(type="text", text=ask)]
             result, note = await anyio.to_thread.run_sync(plugin_call, plugin_tool, args, dry_run)
+            if wait and not dry_run and isinstance(result, dict) and result.get("run_id"):
+                result = await anyio.to_thread.run_sync(wait_for_dynamo, result)
     except (bridge.Civil3DError, KeyError, ValueError) as e:
         raise failure(e)
     if filled_note:

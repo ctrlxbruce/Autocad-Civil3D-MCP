@@ -94,6 +94,16 @@ try {
     }
     Unblock-File -LiteralPath (Join-Path $contents 'Civil3DMcp.dll') -ErrorAction SilentlyContinue
     Write-Ok "Plugin installed: $bundle"
+    # Check what was copied: same bytes as the source, and which version it is.
+    $installedDll = Join-Path $contents 'Civil3DMcp.dll'
+    $srcHash = (Get-FileHash -LiteralPath $PluginDll -Algorithm SHA256).Hash
+    $dstHash = (Get-FileHash -LiteralPath $installedDll -Algorithm SHA256).Hash
+    $dllVersion = (Get-Item -LiteralPath $installedDll).VersionInfo.FileVersion
+    if ($srcHash -eq $dstHash) {
+        Write-Ok ('Plugin version ' + $dllVersion + ' (checksum ' + $dstHash.Substring(0, 12).ToLower() + ' matches the release file)')
+    } else {
+        $problems.Add('The installed plugin file differs from the release file. Close Civil 3D and run the installer again.')
+    }
 
     # ---------------------------------------------------------------- 3. Python
     Write-Step '3/5  Setting up Python'

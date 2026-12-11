@@ -46,6 +46,8 @@ Follow `claude-skill/civil3d/SKILL.md`: ping first, summarize the drawing, then 
 - After changing tools, run `python scripts/gen_tool_reference.py`, then `python scripts/ci_checks.py`
   (ASCII-only scripts, PowerShell 5.1 parse, no local paths in the release DLL, tool reference up to date).
   CI (`.github/workflows/ci.yml`) runs the tests and these checks on every push.
+- The LISP and Dynamo safety scans live in `civil3d-plugin/Scan/` (plain C#, no Autodesk DLLs) and are tested without
+  Civil 3D: `dotnet run --project civil3d-plugin.Tests -c Release`. Add a case there whenever a scan changes.
 - After changing C# code, rebuild the prebuilt DLL in `release/` so users get the change.
 - Keep `.ps1` and `.bat` files ASCII-only. `.gitattributes` makes `.bat` / `.cmd` / `.ps1` files CRLF.
 - `scripts/install.ps1` and `scripts/uninstall.ps1` must work in Windows PowerShell 5.1 (no `??`, `?:` or `&&`).

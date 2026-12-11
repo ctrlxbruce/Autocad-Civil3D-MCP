@@ -55,8 +55,9 @@ The user watches Civil 3D next to this chat, so every change shows up in their d
   show the draft, fix it with the user, then `standards_save` (global or project).
 - AutoLISP and ENCivil: `lisp_list`, `lisp_read` (show the user the source before running a routine you did not write
   in this chat), `lisp_save`, `lisp_run` (no result comes back: check with `doc_image` or `query_list`; undo is Ctrl+Z in
-  Civil 3D). Dynamo graphs: `dynamo_list`, `dynamo_read`, `dynamo_save` (DesignScript code or a whole graph), `dynamo_run`
-  (`inputs` by name), then `dynamo_result` for warnings and the failing node; the AutoCAD creation nodes need every
+  Civil 3D). `automation_list` shows LISP, Dynamo and ENCivil in one call. Dynamo graphs: `dynamo_list`, `dynamo_read`,
+  `dynamo_save` (DesignScript code or a whole graph), `dynamo_run` (`inputs` by name, `wait: true` for the result), or
+  `dynamo_code` to run DesignScript once; `dynamo_result` shows warnings and the failing node; the AutoCAD creation nodes need every
   argument (layer, `Document.Current.ModelSpace`). If the user has the ENCivil plugin, `encivil_info` lists its commands and `encivil_run` runs one; read what
   Civil 3D printed and ask before a step that changes things.
 - After drawing something, call `doc_zoom_extents` so the user can see it. To check the result yourself, call

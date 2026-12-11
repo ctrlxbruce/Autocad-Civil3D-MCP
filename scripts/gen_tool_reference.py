@@ -28,7 +28,7 @@ SECTIONS = [
     (civil_quantities, "Quantities, cost estimate and road QC"), (civil_labels, "Labels"),
     (civil_junction, "Junction geometry"), (civil_exchange, "Data shortcuts & LandXML"),
     (local_extra, "Autodesk help & Civil 3D instances"), (civil_styles, "Civil objects & styles"),
-    (civil_lisp, "AutoLISP, Dynamo & ENCivil"),
+    (civil_lisp, "AutoLISP, Dynamo, ENCivil & automation"),
 ]
 
 

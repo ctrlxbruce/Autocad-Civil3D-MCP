@@ -13,7 +13,7 @@
 > *"Import survey.csv, build an EG surface with 1 m contours, then give me the cut/fill volume against FG."*
 
 Civil 3D MCP connects AI assistants (**Claude Desktop**, **Claude Code**, Cline and other MCP clients) to Autodesk Civil 3D.
-It ships with **228 ready-made tools** for drafting, COGO points, surfaces, alignments, profiles, corridors, sewer and
+It ships with **230 ready-made tools** for drafting, COGO points, surfaces, alignments, profiles, corridors, sewer and
 water networks, hydrology, quantities and PDF plotting. For anything those tools don't cover, Claude can write and run C#
 code inside Civil 3D, starting from a library of tested templates.
 
@@ -207,10 +207,10 @@ Set the mode with `CIVIL3D_MCP_MODE` in the config from Step 3.
 
 | Mode | Tools | Tool-list size | Best for |
 |---|---|---|---|
-| `full` (default) | 228 | ~32,600 tokens | Everyday work. Claude picks a ready tool, so calls are short and rarely fail. |
+| `full` (default) | 230 | ~32,200 tokens | Everyday work. Claude picks a ready tool, so calls are short and rarely fail. |
 | `lean` | 38 | ~5,600 tokens | Common drafting tools, property tools, drawing summary, preview, undo, code execution and skills |
 | `code` | 9 | ~1,200 tokens | Claude writes C# for everything, using the skills library |
-| `search` | 11 listed, all 228 usable | ~1,300 tokens | Saving tokens without losing tools. Claude sees 7 core tools (including `doc_preview`) plus `tools_search`, `tools_read` and `tools_call`, finds the tool it needs by words (such as "pipe slope") and runs it by name. |
+| `search` | 11 listed, all 230 usable | ~1,300 tokens | Saving tokens without losing tools. Claude sees 7 core tools (including `doc_preview`) plus `tools_search`, `tools_read` and `tools_call`, finds the tool it needs by words (such as "pipe slope") and runs it by name. |
 
 In `search` mode, read-only tools run through `tools_read` and everything that adds, changes or deletes runs
 through `tools_call`, so Claude can still ask before changing your drawing. It takes one extra step per new
@@ -292,6 +292,9 @@ defines, typing the answers to its prompts. Only files in those two folders ever
 - Drawing permission (`MCPALLOW`), the audit log and the busy check apply. A LISP result is not returned and `doc_undo`
   can't reach behind it, so check the result (`doc_image`) and use Ctrl+Z in Civil 3D to take it back.
 
+**One list.** `automation_list` shows the LISP routines, the Dynamo graphs and the ENCivil commands in one short reply, so Claude
+needs one call instead of three.
+
 **Dynamo.** Graphs (`.dyn`) work the same way, in `%APPDATA%\Civil3DMcp\dynamo` (all your work) or `.civil3d-mcp\dynamo`
 in a project. `dynamo_list` and `dynamo_read` show them (inputs, node kinds, the code in Code Blocks), `dynamo_save` stores
 one (give DesignScript code, or a whole `.dyn`), and `dynamo_run` runs it with Civil 3D's own "Run Dynamo script" command:
@@ -302,7 +305,10 @@ input nodes by name. A graph runs from a private copy, because that command refu
   use the web, both when saving and when running. It reads the graph's JSON, so like the LISP scan it is a second line of
   defence, not a sandbox.
 - A run's result is not returned by the command, so `dynamo_result` reads what Dynamo printed (finished or failed, the
-  number of warnings and which node failed, roughly how many objects were added). Then check the drawing as usual.
+  number of warnings and which node failed, roughly how many objects were added). `wait: true` on `dynamo_run` does this
+  in the same call (up to 60 seconds), and each run has a `run_id`, so the last 5 runs can be read back. Then check the
+  drawing as usual.
+- `dynamo_code` runs a piece of DesignScript once without saving a graph: one call instead of save, run and result.
 - `MCPALLOW`, the audit log and the busy check apply, and `doc_undo` can't reach behind a run: use Ctrl+Z in Civil 3D.
   The AutoCAD creation nodes need every argument, for example a layer and the block (`Document.Current.ModelSpace`).
 
@@ -402,7 +408,7 @@ its manifest run; `ENC_TESTDATA` opens a new drawing and is left to you.
 | **Quantities and cost** | 3 | Pipe lengths and part counts, earthwork from volume surfaces, BOQ with CSV export |
 | **Road checks** | 3 | Stopping sight distance, vertical curve K values, horizontal curve radii (AASHTO or IRC) |
 | **Civil styles** | 8 | List Civil objects; list, create, get and set any style collection; display components |
-| **AutoLISP, Dynamo and ENCivil** | 11 | `lisp_list` / `lisp_read` / `lisp_save` / `lisp_run` (routines in trusted folders, with a safety scan), `dynamo_list` / `dynamo_read` / `dynamo_save` / `dynamo_run` / `dynamo_result` (Dynamo graphs, same folders and scan idea), `encivil_info` / `encivil_run` (the ENCivil plugin's commands) |
+| **AutoLISP, Dynamo and ENCivil** | 13 | `automation_list` (all of it in one short list), `lisp_list` / `lisp_read` / `lisp_save` / `lisp_run` (routines in trusted folders, with a safety scan), `dynamo_list` / `dynamo_read` / `dynamo_save` / `dynamo_run` / `dynamo_code` / `dynamo_result` (Dynamo graphs and one-off DesignScript, same folders and scan idea), `encivil_info` / `encivil_run` (the ENCivil plugin's commands) |
 
 Every tool with its inputs: [`docs/tool-reference.md`](docs/tool-reference.md)
 
@@ -477,7 +483,7 @@ subassemblies, each tested live in Civil 3D 2025 (see the [changelog](CHANGELOG.
 ```
 ┌──────────────────────┐   stdio   ┌───────────────────────────┐  TCP / JSON lines  ┌──────────────────────────────┐
 │  AI Assistant        │ ────────▶ │  MCP Server (Python)      │ ─────────────────▶ │  Civil 3D Plugin (.NET 8)    │
-│  Claude Desktop,     │ ◀──────── │  228 tools · 4 modes      │ ◀───────────────── │  181 handlers + Roslyn engine │
+│  Claude Desktop,     │ ◀──────── │  230 tools · 4 modes      │ ◀───────────────── │  183 handlers + Roslyn engine │
 │  Claude Code, Cline  │           │  127.0.0.1:8765           │                    │  runs on Civil 3D main thread │
 └──────────────────────┘           └─────────────┬─────────────┘                    └──────────────┬───────────────┘
                                                  │                                                 │
@@ -612,6 +618,15 @@ civil3d-mcp/
 
 <details>
 <summary><b>Run the self-test</b></summary>
+
+**One minute, from outside Civil 3D:** open Civil 3D, press Ctrl+N (a new blank drawing), type `MCPALLOW`, then run
+`python scripts\selftest.py`. It draws a line, runs a LISP routine and a Dynamo graph, checks that the safety scans refuse
+dangerous input, and removes everything it made. It refuses to run on any drawing that isn't an empty `DrawingN.dwg`.
+
+**Safety scans without Civil 3D:** the LISP and Dynamo scans are plain C# (`civil3d-plugin/Scan`), tested by
+`dotnet run --project civil3d-plugin.Tests -c Release` (also on every push in GitHub's CI).
+
+**Built-in, inside Civil 3D:**
 
 Copy `civil3d-plugin\SelfTest\mcp-tests.example.json` next to the installed DLL as `mcp-tests.json`, type `MCPTEST`
 in Civil 3D, and read `mcp-results.json` from the same folder. The self-test sends real tool calls through the same

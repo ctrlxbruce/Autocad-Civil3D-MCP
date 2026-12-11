@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Autodesk.AutoCAD.ApplicationServices;
+using Civil3DMcp.Scan;
 
 namespace Civil3DMcp.Handlers
 {
@@ -27,14 +28,6 @@ namespace Civil3DMcp.Handlers
     public static class DynamoHandler
     {
         const string RunCommand = "AeccRunDynamoScript";
-
-        // Whole-word, case-insensitive. Each can leave the drawing: Python, files written or deleted, programs, web, e-mail.
-        static readonly Regex Deny = new(
-            @"\b(python\w*|ironpython|cpython|FileSystem\.\w+|File\.(Write|Delete|Move|Copy|Append|Create|Replace)\w*|Directory\.\w+|"
-            + @"Process\w*|Environment\.\w+|Web\w*\.\w+|Http\w*|Url\w*|Download\w*|Upload\w*|Email|Registry|Assembly|Reflection|"
-            + @"Activator|Shell|Export(Excel|CSV)\w*|Excel\.(Write|Save|Export)\w*|WriteText|WriteLine|RunScript|RunCommand|"
-            + @"DSCore\.IO\.\w+|SaveAs\w*)\b",
-            RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         static readonly Regex NamePattern = new(@"^[A-Za-z0-9_][A-Za-z0-9_\-. ]*\.dyn$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
@@ -86,33 +79,8 @@ namespace Civil3DMcp.Handlers
         static bool RunnerAvailable() =>
             Autodesk.AutoCAD.Internal.Utils.IsCommandNameInUse(RunCommand).ToString() != "NoneCmd";
 
-        /// <summary>Why this graph may not be kept or run, or null when the scan finds nothing.</summary>
-        public static string Scan(string text, out JsonObject root)
-        {
-            root = null;
-            JsonNode parsed;
-            try { parsed = JsonNode.Parse(text.TrimStart('﻿')); }
-            catch { return "is not valid JSON (Dynamo 2 and later save graphs as JSON)"; }
-            root = parsed as JsonObject;
-            if (root == null || root["Nodes"] is not JsonArray nodes) return "is not a Dynamo graph (no Nodes list)";
-            var hits = new List<string>();
-            if (root["Dependencies"] is JsonArray deps && deps.Count > 0) hits.Add("custom nodes (Dependencies)");
-            if (root["NodeLibraryDependencies"] is JsonArray libs && libs.Count > 0) hits.Add("packages or external libraries");
-            foreach (var node in nodes.OfType<JsonObject>())
-            {
-                var kind = S(node["ConcreteType"]) + " " + S(node["NodeType"]);
-                if (Regex.IsMatch(kind, "Python", RegexOptions.IgnoreCase)) hits.Add("a Python node");
-                foreach (var t in new[] { S(node["FunctionSignature"]), S(node["Code"]), S(node["Name"]), kind })
-                    if (t.Length > 0)
-                    {
-                        var m = Deny.Match(t);
-                        if (m.Success) hits.Add(m.Value);
-                    }
-            }
-            return hits.Count == 0 ? null
-                : "uses " + string.Join(", ", hits.Distinct().Take(8)) + " (can run Python, change or delete files, start programs, "
-                  + "use the web, or load code that can't be checked)";
-        }
+        /// <summary>Why this graph may not be kept or run, or null when the scan finds nothing (see Scan\DynamoScan.cs).</summary>
+        public static string Scan(string text, out JsonObject root) => DynamoScan.Check(text, out root);
 
         // ---------------------------------------------------------------- list / read
 
@@ -246,19 +214,20 @@ namespace Civil3DMcp.Handlers
 
         sealed class RunInfo
         {
-            public string Name, Scope, Sha, RunFile, LogPath, DocId, DocName;
+            public string Id, Name, Scope, Sha, RunFile, LogPath, DocId, DocName;
             public long LogStart = -1, HandseedBefore;
-            public bool LogToggled;
+            public bool LogToggled, CreatedLog;
             public DateTime At = DateTime.UtcNow;
             public object Cached;           // the finished result, kept because the log is put back afterwards
         }
-        static RunInfo Last;
+
+        // The last few runs, newest last, so dynamo_result can answer for a run that is no longer the latest.
+        static readonly List<RunInfo> Runs = new();
+        const int KeepRuns = 5;
 
         [Tool("dynamo.run", NoPreview = "runs a Dynamo graph through the command line, which would run after the preview")]
         public static object Run(Args a, Ctx c)
         {
-            if (!RunnerAvailable())
-                throw new InvalidOperationException($"This Civil 3D has no Dynamo script runner (the {RunCommand} command).");
             var name = CheckName(a.NeedStr("name"));
             var (scope, path) = Find(c.Doc, name);
             var bytes = File.ReadAllBytes(path);
@@ -267,7 +236,23 @@ namespace Civil3DMcp.Handlers
             var want = a.Str("sha256");
             if (!string.IsNullOrEmpty(want) && !Sha(bytes).Equals(want.Trim(), StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("The file changed since you read it (the checksum differs). Read it again with dynamo_read first.");
+            return Start(a, c, name, scope, Sha(bytes), root);
+        }
 
+        /// <summary>Runs DesignScript code once, without saving a graph: the same scan, the same run, the same result.</summary>
+        [Tool("dynamo.code", NoPreview = "runs Dynamo code through the command line, which would run after the preview")]
+        public static object Code(Args a, Ctx c)
+        {
+            var text = CodeGraph("inline", "", a.NeedStr("code"));
+            var why = Scan(text, out var root);
+            if (why != null) throw new InvalidOperationException($"Not run: the code {why}.");
+            return Start(a, c, "(inline code)", "inline", Sha(Encoding.UTF8.GetBytes(text)), root);
+        }
+
+        static object Start(Args a, Ctx c, string name, string scope, string sha, JsonObject root)
+        {
+            if (!RunnerAvailable())
+                throw new InvalidOperationException($"This Civil 3D has no Dynamo script runner (the {RunCommand} command).");
             var applied = new List<string>();
             var given = a.Obj("inputs");
             if (given != null && given.Count > 0)
@@ -281,19 +266,21 @@ namespace Civil3DMcp.Handlers
             Directory.CreateDirectory(RunDir);
             foreach (var old in Directory.GetFiles(RunDir, "*.dyn"))
                 try { if ((DateTime.UtcNow - File.GetLastWriteTimeUtc(old)).TotalHours > 24) File.Delete(old); } catch { }
-            var runFile = Path.Combine(RunDir, Guid.NewGuid().ToString("N").Substring(0, 12) + ".dyn");
+            var id = Guid.NewGuid().ToString("N").Substring(0, 8);
+            var runFile = Path.Combine(RunDir, id + ".dyn");
             File.WriteAllText(runFile, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), new UTF8Encoding(false));
 
-            var info = new RunInfo { Name = name, Scope = scope, Sha = Sha(bytes), RunFile = runFile, DocId = DocIds.Of(c.Doc),
+            var info = new RunInfo { Id = id, Name = name, Scope = scope, Sha = sha, RunFile = runFile, DocId = DocIds.Of(c.Doc),
                                      DocName = DocIds.Name(c.Doc), HandseedBefore = c.Db.Handseed.Value };
 
-            // Civil 3D prints what Dynamo reports to its command line; record that part of its own log for dynamo_result.
+            // Civil 3D prints what Dynamo reports to its command line; read that part of its own log for dynamo_result.
             try
             {
                 var logPath = Convert.ToString(Application.GetSystemVariable("LOGFILENAME"));
                 if (!string.IsNullOrEmpty(logPath))
                 {
                     info.LogPath = logPath;
+                    info.CreatedLog = !File.Exists(logPath);
                     info.LogStart = File.Exists(logPath) ? new FileInfo(logPath).Length : -1;
                     if (Convert.ToInt32(Application.GetSystemVariable("LOGFILEMODE")) == 0)
                     {
@@ -313,13 +300,17 @@ namespace Civil3DMcp.Handlers
             sb.Append('_').Append(RunCommand).Append('\n').Append(runFile).Append('\n');
             if (info.LogToggled) sb.Append("_.LOGFILEOFF\n");
             if (filedia != 0) sb.Append("_.FILEDIA ").Append(filedia).Append('\n');
-            Last = info;
+            lock (Runs)
+            {
+                Runs.Add(info);
+                while (Runs.Count > KeepRuns) Runs.RemoveAt(0);
+            }
             c.Send(sb.ToString(), true, false, true);
             return new
             {
-                queued = name, scope, sha256 = info.Sha, inputs_applied = applied,
-                note = "Civil 3D runs the graph right after this reply (a graph can take a while). Call dynamo_result to see what Dynamo "
-                       + "printed, then check the drawing (query_list, doc_image). doc_undo can't reach behind it: Ctrl+Z in Civil 3D undoes it."
+                run_id = id, queued = name, scope, sha256 = sha, inputs_applied = applied,
+                note = "Civil 3D runs the graph right after this reply (a graph can take a while). Call dynamo_result (with this run_id) to see what "
+                       + "Dynamo printed, then check the drawing (query_list, doc_image). doc_undo can't reach behind it: Ctrl+Z in Civil 3D undoes it."
             };
         }
 
@@ -364,8 +355,16 @@ namespace Civil3DMcp.Handlers
         [Tool("dynamo.result", ReadOnly = true)]
         public static object Result(Args a, Ctx c)
         {
-            var r = Last;
-            if (r == null) throw new InvalidOperationException("No Dynamo graph has been run since Civil 3D started. Run one with dynamo_run.");
+            RunInfo r;
+            lock (Runs)
+            {
+                var want = a.Str("run_id");
+                r = string.IsNullOrEmpty(want) ? Runs.LastOrDefault() : Runs.FirstOrDefault(x => x.Id.Equals(want.Trim(), StringComparison.OrdinalIgnoreCase));
+                if (r == null)
+                    throw new InvalidOperationException(string.IsNullOrEmpty(want)
+                        ? "No Dynamo graph has been run since Civil 3D started. Run one with dynamo_run."
+                        : $"No run '{want}' (only the last {KeepRuns} runs are kept: " + string.Join(", ", Runs.Select(x => x.Id)) + ").");
+            }
             if (r.Cached != null) return r.Cached;
 
             string text = "";
@@ -382,6 +381,7 @@ namespace Civil3DMcp.Handlers
                 }
                 catch { }
 
+            // This run's part of the log: from its file name to the next "Command:" line.
             string section = null;
             int at = text.LastIndexOf(Path.GetFileName(r.RunFile), StringComparison.OrdinalIgnoreCase);
             if (at >= 0)
@@ -411,7 +411,7 @@ namespace Civil3DMcp.Handlers
 
             var result = new
             {
-                state, graph = r.Name, scope = r.Scope, drawing = r.DocName,
+                run_id = r.Id, state, graph = r.Name, scope = r.Scope, drawing = r.DocName,
                 warnings, messages = lines,
                 new_handles = newHandles,
                 note = state switch
@@ -428,21 +428,17 @@ namespace Civil3DMcp.Handlers
 
             if (state != "running" && state != "unknown")
             {
-                bool offSeen = !r.LogToggled || text.IndexOf("LOGFILEOFF", StringComparison.OrdinalIgnoreCase) >= 0 || state == "not_started";
                 try { File.Delete(r.RunFile); } catch { }
+                bool offSeen = !r.LogToggled || text.IndexOf("LOGFILEOFF", StringComparison.OrdinalIgnoreCase) >= 0 || state == "not_started";
                 if (offSeen && !File.Exists(r.RunFile))
                 {
-                    if (r.LogToggled && logOk)
-                        try
-                        {
-                            if (r.LogStart >= 0)
-                            {
-                                using var fs = new FileStream(r.LogPath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
-                                fs.SetLength(r.LogStart);
-                            }
-                            else File.Delete(r.LogPath);
-                        }
-                        catch { }
+                    // The log is never cut. A log file that only this run made (the user had logging off) is removed once no other run needs it.
+                    if (r.CreatedLog && r.LogPath != null)
+                    {
+                        bool shared;
+                        lock (Runs) shared = Runs.Any(x => x != r && x.Cached == null && x.LogPath == r.LogPath);
+                        if (!shared) try { File.Delete(r.LogPath); } catch { }
+                    }
                     r.Cached = result;
                 }
             }

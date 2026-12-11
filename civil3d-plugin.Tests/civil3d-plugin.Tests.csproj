@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs the plugin's safety scans without Civil 3D: they live in civil3d-plugin\Scan (plain C#, no Autodesk DLLs). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Civil3DMcp.Tests</RootNamespace>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\civil3d-plugin\Scan\*.cs" />
+    <Compile Include="..\civil3d-plugin\Security.cs" />
+  </ItemGroup>
+</Project>

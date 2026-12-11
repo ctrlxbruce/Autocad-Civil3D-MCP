@@ -22,7 +22,7 @@ namespace Civil3DMcp
         /// <summary>Tools that only queue a command line: their transaction is aborted, so it leaves no empty step.</summary>
         public static readonly HashSet<string> NoTransaction = new(StringComparer.OrdinalIgnoreCase)
             { "doc.run_command", "doc.zoom_extents", "doc.save", "pipes.interference_check", "doc.undo",
-              "ds.set_project", "ds.publish", "lisp.run", "lisp.save", "encivil.run", "dynamo.run", "dynamo.save" };
+              "ds.set_project", "ds.publish", "lisp.run", "lisp.save", "encivil.run", "dynamo.run", "dynamo.code", "dynamo.save" };
 
         /// <summary>Tools that need the document lock to read (a Civil 3D surface) but change nothing in the
         /// drawing: the transaction is aborted. The lock still makes one (empty) undo step, which is counted.</summary>
@@ -47,6 +47,7 @@ namespace Civil3DMcp
             ["lisp.run"] = "an AutoLISP routine",
             ["encivil.run"] = "an ENCivil command",
             ["dynamo.run"] = "a Dynamo graph",
+            ["dynamo.code"] = "Dynamo code",
         };
 
         /// <summary>One step in Civil 3D's undo history made by us: a tool's lock (Empty when nothing was kept, such

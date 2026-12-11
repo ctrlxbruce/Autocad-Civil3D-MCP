@@ -2,7 +2,7 @@
 
 ## 1.4.0 (2026-12-11)
 
-11 new tools (228 in total): AutoLISP routines and Dynamo graphs in trusted folders, and the commands of the ENCivil plugin.
+13 new tools (230 in total): AutoLISP routines and Dynamo graphs in trusted folders, the commands of the ENCivil plugin, and one list of all three.
 
 **After updating:** close Civil 3D, run `install.bat` again, then restart Claude.
 
@@ -24,6 +24,17 @@
   `dynamo_result` reports what Dynamo printed (finished or failed, warnings, the failing node). Python nodes, custom
   nodes, packages and nodes that write or delete files, start programs or use the web are refused when saved and again
   when run (a scan of the graph's JSON, not a sandbox).
+- **`automation_list`**: LISP routines, Dynamo graphs and ENCivil commands in one short reply.
+- **`dynamo_code`**: runs DesignScript once without saving a graph. `dynamo_run` and `dynamo_code` take `wait: true` (the
+  server waits up to 60 s and returns what Dynamo printed), and every run has a `run_id` so `dynamo_result` can read back
+  any of the last 5 runs.
+- **Safer scans, now tested in CI**: the LISP and Dynamo scans moved to plain C# (`civil3d-plugin/Scan`) with 43 checks
+  (`dotnet run --project civil3d-plugin.Tests`) that run on every push. The Dynamo scan now looks only at what a node
+  runs (its function signature and code), not at the names people give nodes, so "Process alignments" is no longer refused.
+- Dynamo results no longer cut Civil 3D's log file; a log file that only the run created is removed afterwards.
+- **`scripts/selftest.py`**: a one-minute live check on a blank drawing. The installer now prints the installed plugin's
+  version and checks it is the same file as the release.
+- Shorter tool descriptions for the LISP, Dynamo and ENCivil tools (full mode ~32,200 tokens).
 - The run tools ask for the drawing permission (`MCPALLOW`), appear in the audit log, are refused while a command is running,
   and end `doc_undo`'s list (Ctrl+Z in Civil 3D undoes them). `lisp_save` only writes a file, so it never asks.
 
